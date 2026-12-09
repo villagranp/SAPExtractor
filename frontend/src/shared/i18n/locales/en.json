@@ -623,7 +623,8 @@
         "delta": "Delta",
         "activity": "Activity",
         "summary": "Summary",
-        "schedule": "Schedule"
+        "schedule": "Schedule",
+        "backfill": "Initial load"
       },
       "noRuns": "This pipeline has not run yet.",
       "deltaTitle": "Delta status",
@@ -988,7 +989,8 @@
       "skipReasons": {
         "blackout": "{{date}}, because it fell in a blackout window",
         "misfire": "{{date}}, because it did not launch on time",
-        "already_live": "{{date}}, because the previous run had not finished"
+        "already_live": "{{date}}, because the previous run had not finished",
+        "backfill": "{{date}}, because a load in slices had not finished"
       },
       "bandCaption": "Hours with no launches, Monday to Sunday.",
       "platformZoneShort": "Platform time zone",
@@ -1092,6 +1094,111 @@
       "lastFailed": "The last test failed ({{when}}).",
       "lastOutdated": "The configuration changed after the last test ({{when}}): test again before activating.",
       "resultLabel": "Test result"
+    },
+    "backfill": {
+      "startTitle": "Load in slices",
+      "intro": "For large tables: the platform opens the delta subscription without data, loads the table in slices that run at the same time and, when they finish, the delta brings everything that changed meanwhile. If a slice fails, only that slice is retried.",
+      "field": "Field {{index}}",
+      "fieldHint": "A filterable source field that never changes for a row, for example GJAHR or RBUKRS.",
+      "kind": "How to split",
+      "kinds": {
+        "range": "Range",
+        "values": "List of values"
+      },
+      "start": "Start loading in slices",
+      "step": "Values per slice",
+      "stepHint": "Empty: one slice per value.",
+      "width": "Leading zeros",
+      "widthHint": "For fields like POPER (001): enter 3.",
+      "values": "Values",
+      "valuesHint": "One per line or comma-separated.",
+      "secondField": "Also split by a second field",
+      "parallel": "Slices at a time",
+      "parallelHint": "From 1 to 16. The SAP system's run limit also applies.",
+      "strategy": "Load into the destination",
+      "strategies": {
+        "upsert": "By key (upsert)",
+        "append": "Direct insert"
+      },
+      "strategyHint": {
+        "upsert": "Safe with any table: updates by key.",
+        "append": "Much faster, only if the destination table is empty and the split field never changes."
+      },
+      "valuesComplete": "The list includes every possible value",
+      "valuesCompleteHint": "A list has no closing slice: rows with other values would not be loaded.",
+      "preview": "Show slices",
+      "previewCount_one": "It will load in {{count}} slice, closing slices included:",
+      "previewCount_other": "It will load in {{count}} slices, closing slices included:",
+      "previewMore_one": "And {{count}} more slice.",
+      "previewMore_other": "And {{count}} more slices.",
+      "confirm": {
+        "title": "Load {{code}} in slices",
+        "message": "The delta subscription opens in SAP without data and {{count}} slices load, {{parallel}} at a time. Deltas wait until they finish.",
+        "confirm": "Start the load"
+      },
+      "progressTitle": "Load in slices",
+      "status": {
+        "planned": "Planned",
+        "opening": "Opening the subscription",
+        "loading": "Loading slices",
+        "paused": "Paused",
+        "completed": "Completed",
+        "failed": "With failures",
+        "cancelled": "Cancelled"
+      },
+      "slice": {
+        "pending": "Pending",
+        "queued": "Queued",
+        "running": "Running",
+        "succeeded": "Loaded",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "opening": "Opening the delta subscription in SAP, without data.",
+      "failedTitle": "The load did not finish",
+      "failedSlices_one": "{{count}} slice failed. Check its run and retry it: the rest is already loaded.",
+      "failedSlices_other": "{{count}} slices failed. Check their runs and retry them: the rest is already loaded.",
+      "pausedNote": "Paused: no new slices are queued and running ones finish.",
+      "cancelledNote": "Cancelled. Loaded slices stay in the destination and the subscription stays open in SAP: to start over, reset the delta.",
+      "completedNote": "Every slice is loaded. The delta continues from when the subscription was opened.",
+      "metrics": {
+        "slices": "Slices loaded",
+        "rows": "Rows loaded",
+        "speed": "Pace",
+        "eta": "Estimated finish",
+        "live": "Slices running"
+      },
+      "perSecond": "rows/s",
+      "startedBy": "Started by",
+      "startedAt": "Started loading",
+      "finishedAt": "Finished",
+      "actions": {
+        "pause": "Pause",
+        "resume": "Resume",
+        "retry": "Retry failed slices",
+        "cancel": "Cancel the load"
+      },
+      "cancel": {
+        "title": "Cancel the load in slices",
+        "message": "Pending slices are cancelled and running ones are asked to stop. What is loaded stays in the destination. Deltas stay on hold until the delta is reset.",
+        "confirm": "Cancel the load"
+      },
+      "slicesTitle": "Slices",
+      "columns": {
+        "slice": "Slice",
+        "status": "Status",
+        "rows": "Rows",
+        "run": "Run",
+        "error": "Error"
+      },
+      "openRun": "View run",
+      "allStatuses": "All",
+      "noSlices": "No slices with that status.",
+      "unavailableTitle": "Load in slices not available",
+      "deltaInitialized": "This pipeline's delta is already initialized. To load it in slices, first reset the delta in the Delta tab.",
+      "inactive": "Activate the pipeline to load it in slices.",
+      "rangeStart": "From",
+      "rangeEnd": "To"
     }
   },
   "runs": {
@@ -1127,7 +1234,9 @@
       "DELTA_INIT": "Delta initialization",
       "DELTA": "Delta",
       "WATERMARK": "Watermark",
-      "FULL": "Full load"
+      "FULL": "Full load",
+      "DELTA_INIT_NO_DATA": "Subscription without data",
+      "BACKFILL": "Slice"
     },
     "steps": {
       "prepare": "Prepare",
@@ -1218,13 +1327,15 @@
       "schedule": "Schedule",
       "manual": "By hand",
       "api": "API",
-      "dependency": "Another pipeline"
+      "dependency": "Another pipeline",
+      "backfill": "Load in slices"
     },
     "triggeredBy": {
       "schedule": "Schedule",
       "manual": "By hand, by {{user}}",
       "api": "API, by {{user}}",
-      "dependency": "Another pipeline"
+      "dependency": "Another pipeline",
+      "backfill": "Load in slices"
     },
     "workers": {
       "noneTitle": "No worker can take runs",

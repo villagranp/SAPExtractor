@@ -79,6 +79,27 @@ Esta guía se entrega al equipo SAP y se mostrará también como ayuda contextua
    - **Por elemento**: `@Analytics.dataExtraction.delta.byElement.name: '<campo fecha/hora>'` (+ `maxDelayInSeconds`).
 3. SEGW → *Redefine → ODP Extraction* → contexto **ABAP_CDS** → seleccionar la CDS → generar → registrar en `/IWFND/MAINT_SERVICE`.
 
+**Tablas completas.** Para extraer una tabla entera (caso principal en AG) se crea una CDS que la proyecta 1:1, con sus claves, y delta CDC: la tabla se lee completa una vez y después llegan solo los cambios, borrados incluidos. Un mismo servicio SEGW puede llevar varias CDS (p. ej. uno por área), y cada entity set es un origen de la plataforma. Plantilla de partida, a validar por el equipo ABAP en su versión:
+
+```abap
+@AbapCatalog.sqlViewName: 'ZMMCVMARA'
+@AccessControl.authorizationCheck: #NOT_REQUIRED
+@EndUserText.label: 'Extracción de MARA'
+@Analytics.dataCategory: #DIMENSION
+@Analytics.dataExtraction.enabled: true
+@Analytics.dataExtraction.delta.changeDataCapture.automatic: true
+define view ZMM_CV_MARA as select from mara {
+  key matnr,
+  mtart,
+  matkl
+  // … resto de campos
+}
+```
+
+- El CDC automático solo está en las versiones recientes de S/4HANA y pide una proyección simple. Con *joins* hace falta `changeDataCapture.mapping`. Sin CDC, delta por elemento (fecha/hora de modificación) o solo carga full.
+- Con *view entities* (`define view entity`) no hay `sqlViewName`; confirmar que la versión de AG admite extracción sobre ellas.
+- No se usan `RFC_READ_TABLE` (RFC, fuera de la vía OData; plan 00 §3) ni el acceso directo a la base de datos de SAP.
+
 ### 5.3 CDS publicada directamente como OData
 
 - `@OData.publish: true` (ECC/S/4 con Gateway) o *service definition + service binding* (RAP).

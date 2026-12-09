@@ -15,6 +15,9 @@ class RunMode(StrEnum):
     DELTA_INIT = "DELTA_INIT"
     DELTA = "DELTA"
     WATERMARK = "WATERMARK"
+    # Carga inicial por tramos (ADR 0008): suscripción sin datos y cada tramo.
+    DELTA_INIT_NO_DATA = "DELTA_INIT_NO_DATA"
+    BACKFILL = "BACKFILL"
 
 
 class LoadMode(StrEnum):
@@ -23,12 +26,14 @@ class LoadMode(StrEnum):
     REPLACE = "replace"
 
 
-BATCH_ID_PATTERN = re.compile(r"^[dwif]-[0-9a-f]{24}$")
+BATCH_ID_PATTERN = re.compile(r"^[dwifnb]-[0-9a-f]{24}$")
 _PREFIX = {
     RunMode.DELTA: "d",
     RunMode.WATERMARK: "w",
     RunMode.DELTA_INIT: "i",
     RunMode.FULL: "f",
+    RunMode.DELTA_INIT_NO_DATA: "n",
+    RunMode.BACKFILL: "b",
 }
 
 
@@ -45,6 +50,7 @@ def batch_id(
     start_token: str | None = None,
     window_start: datetime | None = None,
     window_end: datetime | None = None,
+    slice_id: uuid.UUID | None = None,
 ) -> str:
     """``<tipo>-<24 hex>``: mismo lote ⇔ mismo identificador (clave de idempotencia).
 
@@ -52,6 +58,8 @@ def batch_id(
     * WATERMARK: pipeline + ventana.
     * DELTA_INIT: pipeline + generación + run.
     * FULL: pipeline + run.
+    * DELTA_INIT_NO_DATA: pipeline + generación + run (como una init).
+    * BACKFILL: pipeline + generación + tramo (repetir un tramo es el mismo lote).
     """
     pid = str(pipeline_id)
     match mode:
@@ -65,9 +73,9 @@ def batch_id(
                 msg = "Un lote WATERMARK necesita la ventana"
                 raise ValueError(msg)
             digest = _digest(pid, window_start.isoformat(), window_end.isoformat())
-        case RunMode.DELTA_INIT:
+        case RunMode.DELTA_INIT | RunMode.DELTA_INIT_NO_DATA:
             if generation is None or run_id is None:
-                msg = "Un lote DELTA_INIT necesita generación y run"
+                msg = "Un lote de inicialización necesita generación y run"
                 raise ValueError(msg)
             digest = _digest(pid, str(generation), str(run_id))
         case RunMode.FULL:
@@ -75,6 +83,11 @@ def batch_id(
                 msg = "Un lote FULL necesita el run"
                 raise ValueError(msg)
             digest = _digest(pid, str(run_id))
+        case RunMode.BACKFILL:
+            if generation is None or slice_id is None:
+                msg = "Un lote BACKFILL necesita generación y tramo"
+                raise ValueError(msg)
+            digest = _digest(pid, str(generation), str(slice_id))
     return f"{_PREFIX[mode]}-{digest}"
 
 

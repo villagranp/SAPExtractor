@@ -145,6 +145,7 @@ class _PagedRead:
         expects_token: bool,
         is_delta: bool = False,
         max_rows: int | None = None,
+        discard_rows: bool = False,
     ) -> None:
         self._connector = connector
         self._ctx = ctx
@@ -154,6 +155,7 @@ class _PagedRead:
         self._expects_token = expects_token
         self._is_delta = is_delta
         self._max_rows = max_rows  # solo en lecturas de muestra
+        self._discard_rows = discard_rows  # init sin datos: solo interesa el token
         self._token: str | None = None
         self._finished = False
 
@@ -193,6 +195,8 @@ class _PagedRead:
                         latency_ms=int((time.perf_counter() - started) * 1000),
                     )
                 )
+                if self._discard_rows:
+                    rows = []
                 if self._max_rows is not None:
                     rows = rows[: self._max_rows - read]
                 read += len(rows)
@@ -257,6 +261,25 @@ class ODataSourceConnector:
             tracking=True,
             change_mode="init",
             expects_token=True,
+        )
+
+    def read_delta_init_no_data(self, filters: Filters, ctx: ReadContext) -> _PagedRead:
+        """Abre la suscripción sin traer filas: ``$top=0`` con ``odata.track-changes``.
+
+        Vía candidata de H9 (ADR 0002): SAP no documenta una init sin datos por OData. Si el
+        servicio devolviera filas, se descartan: la carga la hacen los tramos (ADR 0008).
+        """
+        if not self.ref.supports_delta:
+            msg = "El servicio no declara delta (change tracking)."
+            raise DataflowError(msg, kind=ErrorKind.CONFIGURATION, code="SX-SRC-DELTA-UNSUPPORTED")
+        return _PagedRead(
+            self,
+            ctx,
+            params={**_filter_params(filters), "$top": "0"},
+            tracking=True,
+            change_mode="init",
+            expects_token=True,
+            discard_rows=True,
         )
 
     def read_delta(self, token: str, ctx: ReadContext) -> _PagedRead:

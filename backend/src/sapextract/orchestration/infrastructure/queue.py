@@ -23,6 +23,19 @@ from sapextract.orchestration.domain.model import RetryPolicy
 CLAIM_LOCK = 7_215_003
 QUEUE_CHANNEL = "sx_run_queued"
 
+# Una carga por tramos sin terminar retiene los demás runs del pipeline (ADR 0008 §4): la
+# suscripción sin datos y los tramos van antes que cualquier delta o recarga.
+BACKFILL_BLOCKS = """
+    EXISTS (SELECT 1 FROM sx.backfill b
+             WHERE b.pipeline_id = {pipeline}
+               AND (b.status IN ('planned', 'opening')
+                    OR (b.status <> 'completed'
+                        AND EXISTS (SELECT 1 FROM sx.delta_state d
+                                     WHERE d.pipeline_id = b.pipeline_id
+                                       AND d.status = 'INITIALIZED'
+                                       AND d.generation = b.generation))))
+"""
+
 _CLAIM = text(
     """
     WITH candidate AS (
@@ -37,6 +50,8 @@ _CLAIM = text(
            AND p.status = 'active'
            AND p.deleted_at IS NULL
            AND p.worker_pool = ANY(CAST(:pools AS text[]))
+           AND (r.mode IN ('BACKFILL', 'DELTA_INIT_NO_DATA')
+                OR NOT __BACKFILL_BLOCKS__)
            AND (SELECT count(*)
                   FROM sx.run x
                   JOIN sx.pipeline xp ON xp.id = x.pipeline_id
@@ -63,7 +78,7 @@ _CLAIM = text(
       FROM candidate c, sx.pipeline p
      WHERE r.id = c.id AND p.id = r.pipeline_id
     RETURNING r.id, r.pipeline_id, r.mode, r.lease_epoch, p.timeout_minutes, p.retry_policy
-    """
+    """.replace("__BACKFILL_BLOCKS__", BACKFILL_BLOCKS.format(pipeline="p.id"))
 )
 
 _NEW_ATTEMPT = text(
@@ -123,6 +138,12 @@ def claim(
         timeout_minutes=row.timeout_minutes,
         retry_policy=RetryPolicy.from_dict(row.retry_policy),
     )
+
+
+def backfill_blocks(session: Session, pipeline_id: uuid.UUID) -> bool:
+    """True si una carga por tramos sin terminar retiene los demás runs del pipeline."""
+    sql = text("SELECT " + BACKFILL_BLOCKS.format(pipeline=":pipeline"))
+    return bool(session.execute(sql, {"pipeline": pipeline_id}).scalar())
 
 
 def heartbeat(session: Session, claimed: ClaimedRun, *, now: datetime) -> Lease:

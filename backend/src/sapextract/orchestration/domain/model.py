@@ -44,6 +44,7 @@ class RunTrigger(StrEnum):
     MANUAL = "manual"
     API = "api"
     DEPENDENCY = "dependency"  # v1.1
+    BACKFILL = "backfill"  # tramos y suscripción sin datos de una carga por tramos
 
 
 class AttemptOutcome(StrEnum):

@@ -201,7 +201,7 @@ def test_remaining_hypotheses(tmp_path: Path) -> None:
     assert outcomes["H7"] == "se cumple"
     assert results["hypotheses"]["H7"]["evidence"]["code"] == "ODQ/032"
     assert outcomes["H8"] == "se cumple"
-    assert outcomes["H9"] == "no se cumple"  # el mock ignora $top en la init
+    assert outcomes["H9"] == "revisar a mano"  # $top=0 abre la suscripción sin filas (ADR 0008)
     assert outcomes["H10"] == "revisar a mano"
     assert results["hypotheses"]["H10"]["evidence"]["same_page"] is True
 

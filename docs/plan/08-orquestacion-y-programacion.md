@@ -55,7 +55,7 @@ No existe tabla `job`: la cola son los runs en `queued`. Un reintento es un inte
   ```
 
   Los runs sin hueco se quedan en la cola; no se toman para devolverlos después.
-- **Bloqueo por pipeline** (nunca dos runs en curso del mismo pipeline: obligatorio para el delta), garantizado además por un índice único parcial.
+- **Bloqueo por pipeline** (nunca dos runs en curso del mismo pipeline: obligatorio para el delta), garantizado además por un índice único parcial. Única excepción prevista: los tramos de una carga inicial por tramos (modo `BACKFILL`, [ADR 0008](../adr/0008-carga-inicial-por-tramos.md) §6), hasta el paralelismo del backfill; mientras quedan tramos, la toma no acepta runs `DELTA` del pipeline.
 - **Límites por sistema SAP y por grupo**: la comprobación se serializa con un *advisory lock* por sistema dentro de la transacción de toma, para que dos workers no superen el límite a la vez. Como cada run hace una petición a SAP a la vez, limitar runs basta; el semáforo por petición del cliente OData queda solo para la API (explorador y vista previa).
 - Al tomar el run, el worker incrementa `lease_epoch` y crea el `run_attempt`.
 - **Pools de workers** (p. ej. `default`, `heavy`, `prd`) asignables por pipeline. Con una sola instancia para todos los entornos SAP, se reserva un pool para los pipelines de PRD: las pruebas sobre DEV y QAS no retrasan las cargas productivas.
@@ -357,6 +357,10 @@ Criterios de aceptación comprobados:
 - Sin dos runs simultáneos del mismo pipeline ni por encima del límite del sistema, y relevo del líder sin duplicar: `tests/integration/test_orchestration_queue.py`.
 - **Clon de DEV a PRD**: `test_clone_from_dev_to_prd_is_tested_and_activated_there` usa un segundo Gateway simulado con TLS como sistema PRD (PRD exige HTTPS verificado). El clon queda en borrador, no hereda la prueba, no se activa sin pasar la comprobación y se activa tras probarlo en PRD.
 - **E2E** (`frontend/tests/e2e/`) contra `docker compose` con el mock SAP: asistente → «Probar pipeline» → activar → «Ejecutar ahora» → worker → inicialización confirmada → pestaña Delta. 9 pruebas correctas, axe incluido.
+
+### Carga inicial por tramos (08.12.2026)
+
+El scheduler ejecuta en cada ciclo el driver de las cargas por tramos (`BackfillDriver`, [ADR 0008](../adr/0008-carga-inicial-por-tramos.md)): encola tramos hasta el paralelismo de la carga, sin pasar de los límites del sistema SAP y del grupo, y sin encolar dentro de una ventana de exclusión del pipeline. Mientras una carga retiene el pipeline, las programaciones se omiten con el motivo `backfill`, «Ejecutar ahora» responde `SX-BACKFILL-ACTIVE` y la toma de la cola no acepta runs `DELTA` ni recargas. Los tramos usan el disparador `backfill` y quedan fuera de «un run vivo por pipeline».
 
 ### Pendiente
 

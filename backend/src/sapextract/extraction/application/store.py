@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, func, select, update
+from sqlalchemy import CursorResult, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -40,11 +40,19 @@ from sapextract.extraction.infrastructure.models import (
     RunLog,
     RunStep,
 )
+from sapextract.orchestration.domain.backfill import BackfillStatus
 from sapextract.orchestration.domain.model import RunStatus
 from sapextract.orchestration.domain.ports import RunContext
-from sapextract.orchestration.infrastructure.models import Pipeline, Run, RunAttempt
+from sapextract.orchestration.infrastructure.models import (
+    Backfill,
+    BackfillSlice,
+    Pipeline,
+    Run,
+    RunAttempt,
+)
 
-DELTA_RUN_MODES = frozenset({RunMode.DELTA_INIT, RunMode.DELTA})
+DELTA_RUN_MODES = frozenset({RunMode.DELTA_INIT, RunMode.DELTA_INIT_NO_DATA, RunMode.DELTA})
+INIT_MODES = frozenset({RunMode.DELTA_INIT, RunMode.DELTA_INIT_NO_DATA})
 WORKER = Actor.system("worker")
 
 
@@ -73,6 +81,9 @@ class Claim:
     window_end: datetime | None
     watermark_value: dict[str, Any] | None
     previous_spool_worker: uuid.UUID | None
+    # Tramo de una carga por tramos (ADR 0008): condiciones y estrategia de carga.
+    slice_filters: tuple[dict[str, Any], ...] | None = None
+    load_strategy: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -184,7 +195,11 @@ class EngineStore:
             )
             mode = RunMode(run.mode)
             watermark: dict[str, Any] | None = None
-            if mode in DELTA_RUN_MODES or mode is RunMode.WATERMARK:
+            slice_filters: tuple[dict[str, Any], ...] | None = None
+            strategy: str | None = None
+            if mode is RunMode.BACKFILL:
+                slice_filters, strategy = self._slice_identity(session, run)
+            elif mode in DELTA_RUN_MODES or mode is RunMode.WATERMARK:
                 state = ensure_delta_state(session, run.pipeline_id)
                 if state.pending_run_id not in (None, run.id):
                     msg = "Otro run es dueño del estado de delta del pipeline."
@@ -214,18 +229,53 @@ class EngineStore:
                 window_end=run.window_end,
                 watermark_value=watermark,
                 previous_spool_worker=previous,
+                slice_filters=slice_filters,
+                load_strategy=strategy,
             )
+
+    @staticmethod
+    def _slice_identity(session: Session, run: Run) -> tuple[tuple[dict[str, Any], ...], str]:
+        """Lote ``b`` del tramo: pipeline + generación + tramo (ADR 0008 §5)."""
+        found = session.execute(
+            select(BackfillSlice, Backfill)
+            .join(Backfill, Backfill.id == BackfillSlice.backfill_id)
+            .where(BackfillSlice.id == run.backfill_slice_id)
+        ).first()
+        if found is None:
+            msg = "El run no pertenece a ningún tramo de una carga por tramos."
+            raise DataflowError(msg, kind=ErrorKind.CONFIGURATION, code="SX-BACKFILL-NOT-FOUND")
+        piece, backfill = found
+        live = (BackfillStatus.LOADING.value, BackfillStatus.PAUSED.value)
+        if backfill.status not in live or backfill.generation is None:
+            msg = "La carga por tramos ya no está en curso: el tramo no se ejecuta."
+            raise DataflowError(msg, kind=ErrorKind.CONFIGURATION, code="SX-BACKFILL-NOT-ACTIVE")
+        if run.batch_id is None:
+            run.delta_generation = backfill.generation
+            run.batch_id = batch_id(
+                RunMode.BACKFILL,
+                pipeline_id=run.pipeline_id,
+                generation=backfill.generation,
+                slice_id=piece.id,
+            )
+        return tuple(piece.filters), backfill.load_strategy
 
     @staticmethod
     def _delta_identity(
         session: Session, run: Run, state: DeltaState, filters_hash: str
     ) -> RunMode:
+        no_data = run.mode == RunMode.DELTA_INIT_NO_DATA.value
+        init_mode = RunMode.DELTA_INIT_NO_DATA if no_data else RunMode.DELTA_INIT
         if state.status == DeltaStatus.INITIALIZING.value and state.pending_run_id == run.id:
-            run.mode = RunMode.DELTA_INIT.value  # reintento de una init: mismo lote
-            return RunMode.DELTA_INIT
+            run.mode = init_mode.value  # reintento de una init: mismo lote
+            return init_mode
         if state.status == DeltaStatus.INITIALIZING.value:  # init huérfana, sin dueño
             state.status = DeltaStatus.NOT_INITIALIZED.value
         ensure_runnable(snapshot(state), filters_hash)
+        if no_data and state.status != DeltaStatus.NOT_INITIALIZED.value:
+            msg = "El delta ya está inicializado: reinicialícelo antes de una carga por tramos."
+            raise DataflowError(
+                msg, kind=ErrorKind.CONFIGURATION, code="SX-BACKFILL-DELTA-INITIALIZED"
+            )
         if state.status == DeltaStatus.NOT_INITIALIZED.value:
             before = state.status
             state.status = DeltaStatus.INITIALIZING.value
@@ -235,16 +285,22 @@ class EngineStore:
             history(
                 session, state, DeltaEvent.INIT_STARTED, before, actor=WORKER.name, run_id=run.id
             )
-            run.mode = RunMode.DELTA_INIT.value
+            run.mode = init_mode.value
             run.delta_generation = state.generation
             run.start_token = None
             run.batch_id = batch_id(
-                RunMode.DELTA_INIT,
+                init_mode,
                 pipeline_id=run.pipeline_id,
                 run_id=run.id,
                 generation=state.generation,
             )
-            return RunMode.DELTA_INIT
+            if no_data:  # la carga por tramos queda atada a esta generación
+                session.execute(
+                    update(Backfill)
+                    .where(Backfill.anchor_run_id == run.id)
+                    .values(generation=state.generation, updated_at=utcnow())
+                )
+            return init_mode
         # INITIALIZED: el lote depende del token de partida; un reintento repite el mismo.
         run.mode = RunMode.DELTA.value
         if run.batch_id is None or run.start_token != state.current_token:
@@ -271,6 +327,21 @@ class EngineStore:
             if not _rowcount(changed):
                 raise FencedError
         return identity
+
+    @contextmanager
+    def table_lock(self, key: str) -> Iterator[None]:
+        """Bloqueo de sesión en PostgreSQL mientras se carga una tabla (``pg_advisory_lock``).
+
+        Conexión propia: no deja transacciones abiertas en la base de metadatos.
+        """
+        with self.db.engine.connect() as conn:
+            conn.execute(text("SELECT pg_advisory_lock(hashtext(:k))"), {"k": key})
+            conn.commit()
+            try:
+                yield
+            finally:
+                conn.execute(text("SELECT pg_advisory_unlock(hashtext(:k))"), {"k": key})
+                conn.commit()
 
     # ================================================================ durante el intento
     def set_pending_token(self, claim: Claim, token: str) -> None:

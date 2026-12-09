@@ -11,3 +11,4 @@ Cada decisión técnica relevante se documenta en un archivo `NNNN-titulo.md` co
 | [0005](0005-cifrado-envelope-secretos.md) | Cifrado *envelope* de secretos | Aceptado |
 | [0006](0006-contratos-del-motor.md) | Contratos del motor: esquema, lote, spool, run y puertos | **Propuesto — revisión de ambos desarrolladores** |
 | [0007](0007-estilo-visual-tactil.md) | Estilo visual «táctil» propio (It1b) | Aceptado |
+| [0008](0008-carga-inicial-por-tramos.md) | Carga inicial por tramos | **Propuesto — pendiente de H9 y H19–H22 en QAS** |

@@ -29,7 +29,11 @@ from sapextract.orchestration.domain.model import (
     RunTrigger,
 )
 from sapextract.orchestration.infrastructure.models import Pipeline, Run, RunAttempt
-from sapextract.orchestration.infrastructure.queue import ClaimedRun, notify_queued
+from sapextract.orchestration.infrastructure.queue import (
+    ClaimedRun,
+    backfill_blocks,
+    notify_queued,
+)
 
 MAX_ERROR_MESSAGE = 2000
 
@@ -76,8 +80,14 @@ def enqueue_run(
     reason: str | None = None,
     upstream_run_id: uuid.UUID | None = None,
 ) -> Run | None:
-    """Deja un run en la cola. ``None`` si el pipeline ya tiene uno en cola o en curso."""
+    """Deja un run en la cola. ``None`` si el pipeline ya tiene uno en cola o en curso.
+
+    Tampoco encola mientras una carga por tramos retiene el pipeline (ADR 0008 §4), salvo la
+    suscripción sin datos de esa misma carga.
+    """
     if live_run(session, pipeline.id) is not None:
+        return None
+    if mode is not RunMode.DELTA_INIT_NO_DATA and backfill_blocks(session, pipeline.id):
         return None
     run = Run(
         pipeline_id=pipeline.id,
@@ -102,6 +112,36 @@ def enqueue_run(
     except IntegrityError:
         return None
     notify_queued(session)
+    return run
+
+
+def enqueue_slice(
+    session: Session,
+    pipeline: Pipeline,
+    *,
+    slice_id: uuid.UUID,
+    triggered_by: str | None,
+    now: datetime,
+) -> Run:
+    """Encola un tramo de una carga por tramos (ADR 0008 §6).
+
+    Los tramos quedan fuera de «un run vivo por pipeline»: el driver limita cuántos hay vivos.
+    """
+    run = Run(
+        pipeline_id=pipeline.id,
+        mode=RunMode.BACKFILL.value,
+        status=RunStatus.QUEUED.value,
+        trigger=RunTrigger.BACKFILL.value,
+        triggered_by=triggered_by,
+        backfill_slice_id=slice_id,
+        priority=pipeline.priority,
+        available_at=now,
+        attempts_budget=RetryPolicy.from_dict(pipeline.retry_policy).max_attempts,
+        lease_epoch=0,
+        created_at=now,
+    )
+    session.add(run)
+    session.flush()
     return run
 
 

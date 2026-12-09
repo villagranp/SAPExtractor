@@ -58,6 +58,8 @@ from sapextract.extraction.infrastructure.odata_connector import (
     ODataSourceRef,
 )
 from sapextract.main_api import create_app
+from sapextract.orchestration.application.backfill_driver import BackfillDriver
+from sapextract.orchestration.application.backfill_service import BackfillService
 from sapextract.orchestration.application.lifecycle import reap_stale
 from sapextract.orchestration.application.toolkit import OrchestrationToolkit
 from sapextract.orchestration.application.worker import WorkerRuntime
@@ -1003,3 +1005,111 @@ def test_trial_is_not_required_when_the_source_forbids_sampling(env: Env) -> Non
     assert report["ok"] is True
     assert {c["code"]: c["ok"] for c in report["checks"]}["test_run"] is True
     assert _mock_tokens(env) == []
+
+
+# ====================================================================== carga por tramos (ADR 0008)
+def _backfill(env: Env, pipeline_id: str) -> dict[str, Any]:
+    response = env.client.get(f"/pipelines/{pipeline_id}/backfill")
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def _advance(
+    env: Env, runtime: WorkerRuntime, pipeline_id: str, rounds: int = 20
+) -> dict[str, Any]:
+    """Ciclos de scheduler y worker hasta que la carga deja de avanzar."""
+    driver = BackfillDriver(env.db, env.app.state.orchestration)
+    state = _backfill(env, pipeline_id)
+    for _ in range(rounds):
+        driver.tick()
+        _drain(runtime)
+        driver.tick()
+        state = _backfill(env, pipeline_id)
+        if state["status"] in ("completed", "failed", "cancelled"):
+            break
+    return state
+
+
+def _assert_csv_rejected(env: Env, pid: str) -> None:
+    """CSV no admite «upsert»: la carga por tramos lo rechaza; el resto del flujo es el mismo."""
+    rejected = env.client.post(
+        f"/pipelines/{pid}/backfill",
+        {
+            "spec": {
+                "dimensions": [{"field": "RBUKRS", "kind": "range", "start": 1000, "end": 3000}]
+            }
+        },
+    )
+    assert rejected.status_code == 422, rejected.text
+    assert rejected.json()["code"] == "SX-BACKFILL-NOT-SUPPORTED"
+
+
+def test_backfill_slices_then_delta_catches_up(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    pipeline = _gl_pipeline(env)
+    pid = pipeline["id"]
+    _assert_csv_rejected(env, pid)
+    monkeypatch.setattr(BackfillService, "_check_pipeline", lambda _self, _pipeline: None)
+
+    spec = {
+        "dimensions": [
+            {"field": "RBUKRS", "kind": "range", "start": 1000, "end": 3000, "step": 1000}
+        ]
+    }
+    preview = env.client.post(f"/pipelines/{pid}/backfill/preview", {"spec": spec})
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["total"] == 5  # 3 tramos + 2 de cierre
+    started = env.client.post(
+        f"/pipelines/{pid}/backfill",
+        {"spec": spec, "parallel": 2, "load_strategy": "append"},
+    )
+    assert started.status_code == 201, started.text
+    assert started.json()["status"] == "opening"
+    # Mientras tanto, ni deltas ni recargas.
+    blocked = env.client.post(f"/pipelines/{pid}/run", {})
+    assert blocked.status_code == 409
+    assert blocked.json()["code"] in ("SX-BACKFILL-ACTIVE", "SX-RUN-ALREADY-LIVE")
+
+    runtime = env.worker()
+    assert _drain(runtime) == 1  # la suscripción sin datos
+    anchor = _run(env, started.json()["anchor_run_id"])
+    assert anchor["status"] == "succeeded", anchor
+    assert anchor["mode"] == "DELTA_INIT_NO_DATA"
+    assert anchor["rows_extracted"] == 0
+    assert _delta(env, pid)["status"] == "INITIALIZED"
+
+    # Cambios en SAP durante la carga: los trae el primer delta.
+    env.mock(f"/_mock/services/{GL_SERVICE}/changes", {"inserts": 3, "updates": 4})
+    blocked = env.client.post(f"/pipelines/{pid}/run", {})
+    assert blocked.status_code == 409
+    assert blocked.json()["code"] == "SX-BACKFILL-ACTIVE"
+
+    # Un tramo falla (error de SAP no transitorio): la carga sigue con los demás.
+    env.mock("/_mock/scenario", {"status": 400, "times": 1})
+    state = _advance(env, runtime, pid)
+    assert state["status"] == "failed", state
+    assert state["slices_failed"] == 1
+    assert state["slices_done"] == 4
+    failed = env.client.get(f"/pipelines/{pid}/backfill/slices", params={"status": "failed"})
+    assert failed.json()["total"] == 1
+    # El delta sigue retenido mientras la carga no termine.
+    assert env.client.post(f"/pipelines/{pid}/run", {}).status_code == 409
+
+    retried = env.client.post(f"/pipelines/{pid}/backfill/retry-failed")
+    assert retried.status_code == 200, retried.text
+    state = _advance(env, runtime, pid)
+    assert state["status"] == "completed", state
+    assert state["slices_done"] == state["slices_total"] == 5
+    assert state["rows_loaded"] == ROWS + 3
+    batches = {p.name for p in (_target(env, pipeline) / "batches").iterdir()}
+    assert sum(1 for b in batches if b.startswith("b-")) == 5
+
+    # Terminada la carga, el delta trae lo cambiado desde que se abrió la suscripción.
+    run = _run_now(env, pid)
+    assert _drain(runtime) == 1
+    done = _run(env, run["id"])
+    assert done["status"] == "succeeded", done
+    assert done["mode"] == "DELTA"
+    assert done["rows_extracted"] == 7
+    actions = {e["action"] for e in audit_actions(env.client, resource_id=pid)}
+    assert {"backfill.started", "backfill.slices_retried"} <= actions

@@ -1428,7 +1428,8 @@
         "delta": "Delta",
         "activity": "Actividad",
         "summary": "Resumen",
-        "schedule": "Programación"
+        "schedule": "Programación",
+        "backfill": "Carga inicial"
       },
       "noRuns": "Este pipeline aún no se ha ejecutado.",
       "deltaTitle": "Estado del delta",
@@ -1793,7 +1794,8 @@
       "skipReasons": {
         "blackout": "{{date}}, por caer en una ventana de exclusión",
         "misfire": "{{date}}, por no lanzarse a su hora",
-        "already_live": "{{date}}, porque la ejecución anterior no había terminado"
+        "already_live": "{{date}}, porque la ejecución anterior no había terminado",
+        "backfill": "{{date}}, porque había una carga por tramos sin terminar"
       },
       "bandCaption": "Horas sin lanzamientos, de lunes a domingo.",
       "platformZoneShort": "Zona horaria de la plataforma",
@@ -1897,6 +1899,111 @@
       "lastFailed": "La última prueba falló ({{when}}).",
       "lastOutdated": "La configuración cambió después de la última prueba ({{when}}): hay que probar de nuevo antes de activar.",
       "resultLabel": "Resultado de la prueba"
+    },
+    "backfill": {
+      "startTitle": "Cargar por tramos",
+      "intro": "Para tablas grandes: la plataforma abre la suscripción de delta sin traer datos, carga la tabla en tramos que se ejecutan a la vez y, al terminar, el delta trae todo lo que cambió mientras tanto. Si un tramo falla, se reintenta solo ese.",
+      "field": "Campo {{index}}",
+      "fieldHint": "Campo filtrable del origen que no cambie en la vida de la fila, por ejemplo GJAHR o RBUKRS.",
+      "kind": "Cómo partir",
+      "kinds": {
+        "range": "Rango",
+        "values": "Lista de valores"
+      },
+      "start": "Iniciar carga por tramos",
+      "step": "Valores por tramo",
+      "stepHint": "Vacío: un tramo por valor.",
+      "width": "Ceros a la izquierda",
+      "widthHint": "Para campos como POPER (001): indique 3.",
+      "values": "Valores",
+      "valuesHint": "Uno por línea o separados por comas.",
+      "secondField": "Partir también por un segundo campo",
+      "parallel": "Tramos a la vez",
+      "parallelHint": "De 1 a 16. También limita el máximo de ejecuciones del sistema SAP.",
+      "strategy": "Carga en el destino",
+      "strategies": {
+        "upsert": "Por clave (upsert)",
+        "append": "Inserción directa"
+      },
+      "strategyHint": {
+        "upsert": "Segura con cualquier tabla: actualiza por clave.",
+        "append": "Mucho más rápida, solo si la tabla de destino está vacía y el campo de partición no cambia."
+      },
+      "valuesComplete": "La lista incluye todos los valores posibles",
+      "valuesCompleteHint": "Una lista no tiene tramo de cierre: las filas con otros valores no se cargarían.",
+      "preview": "Ver tramos",
+      "previewCount_one": "Se cargará en {{count}} tramo, incluidos los de cierre:",
+      "previewCount_other": "Se cargará en {{count}} tramos, incluidos los de cierre:",
+      "previewMore_one": "Y {{count}} tramo más.",
+      "previewMore_other": "Y {{count}} tramos más.",
+      "confirm": {
+        "title": "Cargar {{code}} por tramos",
+        "message": "Se abrirá la suscripción de delta en SAP sin traer datos y se cargarán {{count}} tramos, {{parallel}} a la vez. Los deltas esperan hasta terminar.",
+        "confirm": "Iniciar la carga"
+      },
+      "progressTitle": "Carga por tramos",
+      "status": {
+        "planned": "Planificada",
+        "opening": "Abriendo la suscripción",
+        "loading": "Cargando tramos",
+        "paused": "En pausa",
+        "completed": "Completada",
+        "failed": "Con fallos",
+        "cancelled": "Cancelada"
+      },
+      "slice": {
+        "pending": "Pendiente",
+        "queued": "En cola",
+        "running": "En curso",
+        "succeeded": "Cargado",
+        "failed": "Fallido",
+        "cancelled": "Cancelado"
+      },
+      "opening": "Abriendo la suscripción de delta en SAP, sin traer datos.",
+      "failedTitle": "La carga no terminó",
+      "failedSlices_one": "{{count}} tramo falló. Revise su ejecución y reinténtelo: el resto ya está cargado.",
+      "failedSlices_other": "{{count}} tramos fallaron. Revise sus ejecuciones y reinténtelos: el resto ya está cargado.",
+      "pausedNote": "En pausa: no se encolan tramos nuevos y los que estaban en curso terminan.",
+      "cancelledNote": "Cancelada. Los tramos cargados siguen en el destino y la suscripción sigue abierta en SAP: para volver a empezar, reinicialice el delta.",
+      "completedNote": "Todos los tramos están cargados. El delta continúa desde que se abrió la suscripción.",
+      "metrics": {
+        "slices": "Tramos cargados",
+        "rows": "Filas cargadas",
+        "speed": "Ritmo",
+        "eta": "Fin estimado",
+        "live": "Tramos en curso"
+      },
+      "perSecond": "filas/s",
+      "startedBy": "Iniciada por",
+      "startedAt": "Empezó a cargar",
+      "finishedAt": "Terminó",
+      "actions": {
+        "pause": "Pausar",
+        "resume": "Reanudar",
+        "retry": "Reintentar tramos fallidos",
+        "cancel": "Cancelar la carga"
+      },
+      "cancel": {
+        "title": "Cancelar la carga por tramos",
+        "message": "Se cancelan los tramos pendientes y se pide parar los que están en curso. Lo cargado se queda en el destino. Los deltas seguirán retenidos hasta reinicializar el delta.",
+        "confirm": "Cancelar la carga"
+      },
+      "slicesTitle": "Tramos",
+      "columns": {
+        "slice": "Tramo",
+        "status": "Estado",
+        "rows": "Filas",
+        "run": "Ejecución",
+        "error": "Error"
+      },
+      "openRun": "Ver ejecución",
+      "allStatuses": "Todos",
+      "noSlices": "No hay tramos con ese estado.",
+      "unavailableTitle": "Carga por tramos no disponible",
+      "deltaInitialized": "El delta de este pipeline ya está inicializado. Para cargarlo por tramos, reinicialice antes el delta en la pestaña Delta.",
+      "inactive": "Active el pipeline para cargarlo por tramos.",
+      "rangeStart": "Desde",
+      "rangeEnd": "Hasta"
     }
   },
   "runs": {
@@ -1932,7 +2039,9 @@
       "DELTA_INIT": "Inicialización de delta",
       "DELTA": "Delta",
       "WATERMARK": "Marca de agua",
-      "FULL": "Carga completa"
+      "FULL": "Carga completa",
+      "DELTA_INIT_NO_DATA": "Suscripción sin datos",
+      "BACKFILL": "Tramo"
     },
     "steps": {
       "prepare": "Preparar",
@@ -2023,13 +2132,15 @@
       "schedule": "Programación",
       "manual": "A mano",
       "api": "API",
-      "dependency": "Otro pipeline"
+      "dependency": "Otro pipeline",
+      "backfill": "Carga por tramos"
     },
     "triggeredBy": {
       "schedule": "Programación",
       "manual": "A mano, por {{user}}",
       "api": "API, por {{user}}",
-      "dependency": "Otro pipeline"
+      "dependency": "Otro pipeline",
+      "backfill": "Carga por tramos"
     },
     "workers": {
       "noneTitle": "Ningún worker puede tomar ejecuciones",

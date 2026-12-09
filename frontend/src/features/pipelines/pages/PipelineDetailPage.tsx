@@ -30,6 +30,7 @@ import {
   type ScheduleResponse,
   type StatusAction,
 } from '../api/queries';
+import { BackfillTab } from '../components/BackfillTab';
 import { DeltaTab } from '../components/DeltaTab';
 import { ActivateDialog, CloneDialog, RunNowDialog } from '../components/PipelineDialogs';
 import { TrialDialog } from '../components/TrialDialog';
@@ -45,7 +46,7 @@ import {
 } from '../schemas/schedule';
 import '../pipelines.css';
 
-type Tab = 'summary' | 'runs' | 'delta' | 'schedule' | 'activity';
+type Tab = 'summary' | 'runs' | 'delta' | 'backfill' | 'schedule' | 'activity';
 type Opened = 'run' | 'activate' | 'clone' | 'trial' | null;
 /** Con el motivo confirmado, el cruce de entornos ya se explica en su propio aviso. */
 const CROSS_ENVIRONMENT = 'SX-PIPE-CROSS-ENVIRONMENT';
@@ -417,7 +418,9 @@ export function PipelineDetailPage() {
   const tabs: Tab[] =
     p.extraction_mode === 'FULL'
       ? ['summary', 'runs', 'schedule', 'activity']
-      : ['summary', 'runs', 'delta', 'schedule', 'activity'];
+      : p.extraction_mode === 'DELTA'
+        ? ['summary', 'runs', 'delta', 'backfill', 'schedule', 'activity']
+        : ['summary', 'runs', 'delta', 'schedule', 'activity'];
   const close = () => {
     setOpened(null);
   };
@@ -592,6 +595,7 @@ export function PipelineDetailPage() {
       {tab === 'summary' && <SummaryTab pipeline={p} />}
       {tab === 'runs' && <RunsTab pipeline={p} />}
       {tab === 'delta' && <DeltaTab pipeline={p} canReset={canReset} />}
+      {tab === 'backfill' && <BackfillTab pipeline={p} canRun={canRun} canCancel={canReset} />}
       {tab === 'schedule' && <ScheduleTab pipeline={p} canManage={canManage} />}
       {tab === 'activity' && <AuditTrail resourceId={p.id} />}
 

@@ -13,6 +13,7 @@ Comprobado el 22.11.2026: el script corre de punta a punta contra el mock actual
 - Elegir dos valores de filtro (p. ej. dos `MATKL` o dos rangos de `MATNR`) donde se puedan crear y modificar materiales durante la sesión (H6, H18).
 - Pedir a Basis los límites de la sección 1, punto 7 (H8).
 - Usuario: el mismo de DEV (aceptado por AG para DEV y QAS); PRD necesita usuario técnico.
+- **Tabla completa vía CDS** (caso principal para AG): crear y transportar una CDS que proyecte 1:1 una tabla con delta CDC, por ejemplo `ZMM_CV_MARA` sobre MARA, y publicarla en SEGW con *Redefine → ODP Extraction*, contexto **ABAP_CDS** (puede ir en el mismo servicio o en uno propio). Plantilla y requisitos en el [plan 05 §5.2](../plan/05-origenes-sap.md#52-cds-con-delta-vía-odp). Confirmar antes la versión de S/4HANA (Sistema → Status), porque de ella depende el CDC automático.
 
 **Reglas de la sesión**
 
@@ -64,8 +65,9 @@ BASE="--base-url https://<gateway>:<puerto> --client <mandante> --service <SERVI
 | 1 | **Prioritaria** (H6, H12, H18) con `--filter`, `--filter-b` y `--allow-terminate` | 45 min | Si dos pipelines pueden leer en delta el mismo origen y si las suscripciones se pueden cerrar desde la plataforma |
 | 2 | **Núcleo** (H1–H5, H11, H14–H17) con `--currencies` de las monedas sin decimales que use AG | 60 min | Paginación, tokens, repetición, importes, fechas y registros borrados |
 | 3 | **Límites** (H7–H10) con `--dialog-limit-seconds` | 45 min | Cargas iniciales grandes y qué pasa al borrar una suscripción |
-| 4 | Repetir 1–3 sobre la **CDS** | 1–2 h | Diferencias entre extractor y CDS |
-| 5 | **Al día siguiente:** H13 con `--previous-results` | 10 min | Retención de la ODQ (umbral de la alerta de suscripción estancada) |
+| 4 | Repetir 1–3 sobre la **CDS de tabla con CDC** (p. ej. `ZMM_CV_MARA`) y, si da tiempo, una carga FULL y una delta con la plataforma | 1–2 h | Si las tablas completas se pueden extraer con delta real. Con CDC los borrados deberían llegar como registros `D`, así que H17 se comprueba aquí |
+| 5 | **ACDOCA por tramos** (H9, H19–H22) sobre `ZFI_WS_ACDOCA…`, después de borrar en ODQMON la suscripción del 08.12.2026: init sin datos, `$count` por tramo, tramos de 1–10 M filas, 2–4 tramos a la vez y tamaños de página | 1–2 h | Si la carga inicial por tramos del [ADR 0008](../adr/0008-carga-inicial-por-tramos.md) es viable y con qué tamaño de tramo y paralelismo |
+| 6 | **Al día siguiente:** H13 con `--previous-results` | 10 min | Retención de la ODQ (umbral de la alerta de suscripción estancada) |
 
 Los comandos exactos de cada sesión están en el README del script. Al terminar cada sesión, el equipo de AG borra en **ODQMON** las suscripciones que lista `report.md`.
 

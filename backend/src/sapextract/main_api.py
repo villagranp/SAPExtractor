@@ -29,6 +29,7 @@ from sapextract.identity.api import admin_routes, auth_routes, idp_routes
 from sapextract.identity.application.toolkit import IdentityToolkit
 from sapextract.monitoring.api import routes as monitoring_routes
 from sapextract.monitoring.application.toolkit import MonitoringToolkit
+from sapextract.orchestration.api import backfill_routes
 from sapextract.orchestration.api import routes as orchestration_routes
 from sapextract.orchestration.application import pipeline_service as pipelines
 from sapextract.orchestration.application.toolkit import OrchestrationToolkit
@@ -54,6 +55,7 @@ def build_api_router() -> APIRouter:
     api.include_router(destination_routes.router)
     for router in orchestration_routes.routers:
         api.include_router(router)
+    api.include_router(backfill_routes.router)
     api.include_router(extraction_routes.router)
     api.include_router(monitoring_routes.router)
     return api

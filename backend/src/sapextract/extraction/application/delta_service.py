@@ -10,7 +10,7 @@ import uuid
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from sapextract.audit.domain.model import Actor, AuditEntry, RequestInfo
@@ -37,8 +37,9 @@ from sapextract.extraction.infrastructure.models import (
 )
 from sapextract.identity.domain.model import Principal
 from sapextract.orchestration.application.lifecycle import live_run
+from sapextract.orchestration.domain.backfill import OPEN_STATUSES, BackfillStatus
 from sapextract.orchestration.domain.model import ExtractionMode
-from sapextract.orchestration.infrastructure.models import Pipeline, Run
+from sapextract.orchestration.infrastructure.models import Backfill, Pipeline, Run
 
 MAX_LOG_LINES = 500
 SCHEDULER = Actor.system("scheduler")
@@ -138,6 +139,12 @@ class DeltaService:
         state.init_filters_hash = None
         state.sap_close_pending = True
         state.updated_at = utcnow()
+        # La carga por tramos de esta suscripción queda cerrada: la siguiente empieza de cero.
+        self.session.execute(
+            update(Backfill)
+            .where(Backfill.pipeline_id == pipeline.id, Backfill.status.in_(OPEN_STATUSES))
+            .values(status=BackfillStatus.CANCELLED.value, finished_at=state.updated_at)
+        )
         history(
             self.session,
             state,
@@ -234,11 +241,26 @@ class DeltaHooks:
         self.tk = toolkit
 
     def check_run(self, session: Session, pipeline: Pipeline, mode: RunMode) -> None:
+        if mode is RunMode.DELTA_INIT_NO_DATA:
+            self._check_backfill(session, pipeline)
+            return
         if mode is not RunMode.DELTA:
             return
         state = session.get(DeltaState, pipeline.id)
         if state is None:
             return
+        _, current = pipeline_filter(session, pipeline, self.tk.sap)
+        check_admission(snapshot(state), current)
+
+    def _check_backfill(self, session: Session, pipeline: Pipeline) -> None:
+        """Una carga por tramos abre la suscripción: el delta debe estar sin inicializar."""
+        state = session.get(DeltaState, pipeline.id)
+        if state is not None and state.status != DeltaStatus.NOT_INITIALIZED.value:
+            msg = (
+                "El delta del pipeline ya está inicializado. Para cargarlo por tramos, "
+                "reinicialice antes el delta."
+            )
+            raise ConflictError(msg, code="SX-BACKFILL-DELTA-INITIALIZED")
         _, current = pipeline_filter(session, pipeline, self.tk.sap)
         check_admission(snapshot(state), current)
 

@@ -13,6 +13,7 @@ latido y cierra el intento; el motor hace el trabajo y confirma. Garantías:
 
 from __future__ import annotations
 
+import dataclasses
 import time
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
@@ -26,7 +27,7 @@ import structlog
 from sapextract.core.clock import utcnow
 from sapextract.core.db import Database
 from sapextract.core.exceptions import DomainError
-from sapextract.dataflow.domain.batch import BatchInfo, RunMode
+from sapextract.dataflow.domain.batch import BatchInfo, LoadMode, RunMode
 from sapextract.dataflow.domain.errors import DataflowError, ErrorKind
 from sapextract.dataflow.domain.ports import (
     AppliedBatch,
@@ -45,6 +46,7 @@ from sapextract.dataflow.infrastructure.parquet_spool import (
 from sapextract.extraction.application.resolve import ExtractionToolkit, ResolvedPipeline, resolve
 from sapextract.extraction.application.store import (
     DELTA_RUN_MODES,
+    INIT_MODES,
     Claim,
     EngineStore,
     FencedError,
@@ -59,6 +61,7 @@ from sapextract.extraction.domain.model import (
 )
 from sapextract.extraction.infrastructure.odata_connector import local_moment
 from sapextract.orchestration.domain.ports import RunContext, RunStoppedError, StopReason
+from sapextract.sources.domain.filters import FilterCondition, render_filter
 from sapextract.sources.domain.model import WatermarkKind
 
 log = structlog.get_logger(__name__)
@@ -149,7 +152,7 @@ class ExtractionEngine:
         except DataflowError as exc:
             self._log(ctx, None, LogLevel.ERROR, f"{exc.code}: {exc.message}", {"kind": exc.kind})
             mode = state.claim.mode if state.claim else None
-            if mode is RunMode.DELTA_INIT and exc.retryable and not RETRY_DELTA_INIT:
+            if mode in INIT_MODES and exc.retryable and not RETRY_DELTA_INIT:
                 self._log(
                     ctx,
                     None,
@@ -190,7 +193,11 @@ class ExtractionEngine:
             state.batch_id, state.window_start, state.window_end = self._identity(state)
             writer = stack.enter_context(resolved.open_writer())
             state.writer = writer
-            target = writer.prepare(resolved.schema, resolved.options)
+            options = resolved.options
+            if claim.mode is RunMode.BACKFILL and claim.load_strategy == LoadMode.APPEND.value:
+                # Destino vacío y tramos sin solape: inserción por lote (ADR 0008 §7).
+                options = dataclasses.replace(options, load_mode=LoadMode.APPEND)
+            target = writer.prepare(resolved.schema, options)
             applied = writer.applied_batch(target, state.batch_id)
             metrics.update(batch_id=state.batch_id, target=target.target, mode=claim.mode.value)
             ctx.checkpoint()
@@ -202,7 +209,10 @@ class ExtractionEngine:
                 state.spool = spool
                 state.totals = Totals(rows_extracted=spool.manifest.rows)
                 metrics.update(rows=spool.manifest.rows, files=len(spool.manifest.files))
-            with self._step(ctx, StepName.LOAD) as metrics:
+            with (
+                self._step(ctx, StepName.LOAD) as metrics,
+                self._load_lock(claim, options.load_mode, target.target),
+            ):
                 ctx.checkpoint()
                 stage = writer.stage(target, spool)
                 state.stage = stage
@@ -249,6 +259,15 @@ class ExtractionEngine:
             self._cleanup(state)
         except Exception:
             log.warning("run_cleanup_failed", run_id=str(ctx.run_id))
+
+    @contextmanager
+    def _load_lock(self, claim: Claim, load_mode: LoadMode, target: str) -> Iterator[None]:
+        """Tramos en ``upsert``: un ``MERGE`` a la vez por tabla de destino (ADR 0008 §7)."""
+        if claim.mode is not RunMode.BACKFILL or load_mode is not LoadMode.UPSERT:
+            yield
+            return
+        with self.store.table_lock(f"{claim.pipeline_id}:{target}"):
+            yield
 
     def _identity(self, state: _Attempt) -> tuple[str, datetime | None, datetime | None]:
         claim, resolved = state.claim, state.resolved
@@ -431,6 +450,17 @@ class ExtractionEngine:
                 return connector.read_full(filters, read_ctx)
             case RunMode.DELTA_INIT:
                 return connector.read_delta_init(filters, read_ctx)
+            case RunMode.DELTA_INIT_NO_DATA:
+                return connector.read_delta_init_no_data(filters, read_ctx)
+            case RunMode.BACKFILL:
+                piece = render_filter(
+                    [FilterCondition.from_dict(f) for f in claim.slice_filters or ()],
+                    resolved.schema,
+                    connector.ref.odata_version,
+                )
+                # Los filtros solo se unen con «and»: no hacen falta paréntesis.
+                combined = " and ".join(p for p in (resolved.rendered_filter, piece) if p)
+                return connector.read_full({"$filter": combined} if combined else {}, read_ctx)
             case RunMode.DELTA:
                 if not claim.start_token:
                     msg = "El run delta no tiene token de partida."
@@ -513,4 +543,6 @@ def _committed(mode: RunMode) -> str:
         RunMode.DELTA: "Token de delta confirmado.",
         RunMode.WATERMARK: "Marca de agua confirmada.",
         RunMode.FULL: "Carga completa confirmada.",
+        RunMode.DELTA_INIT_NO_DATA: "Suscripción abierta sin datos: el token queda confirmado.",
+        RunMode.BACKFILL: "Tramo confirmado.",
     }[mode]

@@ -1505,6 +1505,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pipelines/{pipeline_id}/backfill/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tramos que generaría una especificación, sin guardar */
+        post: operations["preview_backfill_api_v1_pipelines__pipeline_id__backfill_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pipelines/{pipeline_id}/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Última carga por tramos del pipeline */
+        get: operations["get_backfill_api_v1_pipelines__pipeline_id__backfill_get"];
+        put?: never;
+        /** Iniciar la carga inicial por tramos (abre la suscripción sin datos) */
+        post: operations["start_backfill_api_v1_pipelines__pipeline_id__backfill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pipelines/{pipeline_id}/backfill/slices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tramos de la última carga por tramos */
+        get: operations["list_slices_api_v1_pipelines__pipeline_id__backfill_slices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pipelines/{pipeline_id}/backfill/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pausar: no encola tramos nuevos; los que están en curso terminan */
+        post: operations["pause_backfill_api_v1_pipelines__pipeline_id__backfill_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pipelines/{pipeline_id}/backfill/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reanudar una carga por tramos en pausa */
+        post: operations["resume_backfill_api_v1_pipelines__pipeline_id__backfill_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pipelines/{pipeline_id}/backfill/retry-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reintentar los tramos fallidos (cada tramo repite su mismo lote) */
+        post: operations["retry_failed_slices_api_v1_pipelines__pipeline_id__backfill_retry_failed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pipelines/{pipeline_id}/backfill/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancelar: los tramos cargados se quedan; el delta sigue retenido hasta reinicializar */
+        post: operations["cancel_backfill_api_v1_pipelines__pipeline_id__backfill_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/steps": {
         parameters: {
             query?: never;
@@ -2313,6 +2433,122 @@ export interface components {
          * @enum {string}
          */
         AuthType: "basic" | "x509" | "oauth2_client_credentials";
+        /** BackfillCancelRequest */
+        BackfillCancelRequest: {
+            /** Reason */
+            reason: string;
+        };
+        /** BackfillPreviewRequest */
+        BackfillPreviewRequest: {
+            spec: components["schemas"]["PartitionSpecBody"];
+        };
+        /** BackfillPreviewResponse */
+        BackfillPreviewResponse: {
+            /** Total */
+            total: number;
+            /**
+             * Slices
+             * @description Los primeros 200 tramos
+             */
+            slices: components["schemas"]["SlicePreviewResponse"][];
+        };
+        /** BackfillResponse */
+        BackfillResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Pipeline Id
+             * Format: uuid
+             */
+            pipeline_id: string;
+            status: components["schemas"]["BackfillStatus"];
+            /** Generation */
+            generation: number | null;
+            /** Parallel */
+            parallel: number;
+            load_strategy: components["schemas"]["LoadStrategy"];
+            /** Partition Spec */
+            partition_spec: {
+                [key: string]: unknown;
+            };
+            /** Anchor Run Id */
+            anchor_run_id: string | null;
+            /** Slices Total */
+            slices_total: number;
+            /** Slices Done */
+            slices_done: number;
+            /** Slices Failed */
+            slices_failed: number;
+            /** Slices Pending */
+            slices_pending: number;
+            /** Slices Live */
+            slices_live: number;
+            /** Rows Loaded */
+            rows_loaded: number;
+            /** Rows Per Second */
+            rows_per_second: number | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** BackfillSliceResponse */
+        BackfillSliceResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Seq */
+            seq: number;
+            /** Label */
+            label: string;
+            /** Filters */
+            filters: components["schemas"]["sapextract__orchestration__api__backfill_schemas__FilterConditionResponse"][];
+            status: components["schemas"]["SliceStatus"];
+            /** Run Id */
+            run_id: string | null;
+            /** Rows Loaded */
+            rows_loaded: number | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** BackfillStartRequest */
+        BackfillStartRequest: {
+            spec: components["schemas"]["PartitionSpecBody"];
+            /**
+             * Parallel
+             * @default 2
+             */
+            parallel: number;
+            /** @default upsert */
+            load_strategy: components["schemas"]["LoadStrategy"];
+            /**
+             * Values Complete
+             * @description Confirma que una lista de valores incluye todos los posibles
+             * @default false
+             */
+            values_complete: boolean;
+        };
+        /**
+         * BackfillStatus
+         * @enum {string}
+         */
+        BackfillStatus: "planned" | "opening" | "loading" | "paused" | "completed" | "failed" | "cancelled";
         /** BasicCredentialsIn */
         BasicCredentialsIn: {
             /**
@@ -3107,6 +3343,41 @@ export interface components {
             /** Label */
             label: string | null;
         };
+        /** DimensionBody */
+        DimensionBody: {
+            /** Field */
+            field: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "range" | "values";
+            /**
+             * Start
+             * @description Rango: primer valor (incluido)
+             */
+            start?: number | null;
+            /**
+             * End
+             * @description Rango: último valor (incluido)
+             */
+            end?: number | null;
+            /**
+             * Step
+             * @description Rango: cuántos valores entran en un tramo
+             */
+            step?: number | null;
+            /**
+             * Width
+             * @description Rango: relleno con ceros (NUMC, p. ej. POPER = 3)
+             */
+            width?: number | null;
+            /**
+             * Values
+             * @description Lista de valores
+             */
+            values?: string[] | null;
+        };
         /** EntitySetResponse */
         EntitySetResponse: {
             /** Name */
@@ -3361,14 +3632,6 @@ export interface components {
              */
             value: boolean | number | string;
         };
-        /** FilterConditionResponse */
-        FilterConditionResponse: {
-            /** Field */
-            field: string;
-            op: components["schemas"]["FilterOperator"];
-            /** Value */
-            value: boolean | number | string;
-        };
         /**
          * FilterOperator
          * @enum {string}
@@ -3581,6 +3844,11 @@ export interface components {
             };
         };
         /**
+         * LoadStrategy
+         * @enum {string}
+         */
+        LoadStrategy: "upsert" | "append";
+        /**
          * LogLevel
          * @enum {string}
          */
@@ -3725,6 +3993,17 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** Page[BackfillSliceResponse] */
+        Page_BackfillSliceResponse_: {
+            /** Items */
+            items: components["schemas"]["BackfillSliceResponse"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** Page[DestinationSummary] */
         Page_DestinationSummary_: {
             /** Items */
@@ -3803,6 +4082,11 @@ export interface components {
             maximum: number;
             /** Integer */
             integer: boolean;
+        };
+        /** PartitionSpecBody */
+        PartitionSpecBody: {
+            /** Dimensions */
+            dimensions: components["schemas"]["DimensionBody"][];
         };
         /** PasswordChangeRequest */
         PasswordChangeRequest: {
@@ -3968,7 +4252,7 @@ export interface components {
              * Filters
              * @description null: se usan los filtros por defecto del origen
              */
-            filters: components["schemas"]["FilterConditionResponse"][] | null;
+            filters: components["schemas"]["sapextract__sources__api__schemas__FilterConditionResponse"][] | null;
             /** Timeout Minutes */
             timeout_minutes: number;
             retry_policy: components["schemas"]["RetryPolicyResponse"];
@@ -4597,7 +4881,7 @@ export interface components {
          * RunMode
          * @enum {string}
          */
-        RunMode: "FULL" | "DELTA_INIT" | "DELTA" | "WATERMARK";
+        RunMode: "FULL" | "DELTA_INIT" | "DELTA" | "WATERMARK" | "DELTA_INIT_NO_DATA" | "BACKFILL";
         /** RunPipelineRef */
         RunPipelineRef: {
             /**
@@ -4663,7 +4947,7 @@ export interface components {
          * RunTrigger
          * @enum {string}
          */
-        RunTrigger: "schedule" | "manual" | "api" | "dependency";
+        RunTrigger: "schedule" | "manual" | "api" | "dependency" | "backfill";
         /** RunTriggerRequest */
         RunTriggerRequest: {
             /** @description FULL sobre un pipeline incremental lanza una recarga completa */
@@ -5263,7 +5547,21 @@ export interface components {
          * SkipReason
          * @enum {string}
          */
-        SkipReason: "blackout" | "misfire" | "already_live";
+        SkipReason: "blackout" | "misfire" | "already_live" | "backfill";
+        /** SlicePreviewResponse */
+        SlicePreviewResponse: {
+            /** Seq */
+            seq: number;
+            /** Label */
+            label: string;
+            /** Filters */
+            filters: components["schemas"]["sapextract__orchestration__api__backfill_schemas__FilterConditionResponse"][];
+        };
+        /**
+         * SliceStatus
+         * @enum {string}
+         */
+        SliceStatus: "pending" | "queued" | "running" | "succeeded" | "failed" | "cancelled";
         /** SourceCreateRequest */
         SourceCreateRequest: {
             /**
@@ -5362,7 +5660,7 @@ export interface components {
              */
             key_fields: string[];
             /** Default Filters */
-            default_filters: components["schemas"]["FilterConditionResponse"][];
+            default_filters: components["schemas"]["sapextract__sources__api__schemas__FilterConditionResponse"][];
             /**
              * Filter Expression
              * @description $filter que se enviará a SAP (vacío si no hay)
@@ -5935,6 +6233,15 @@ export interface components {
          * @enum {string}
          */
         sapextract__identity__domain__entra__StepStatus: "ok" | "warning" | "failed" | "skipped";
+        /** FilterConditionResponse */
+        sapextract__orchestration__api__backfill_schemas__FilterConditionResponse: {
+            /** Field */
+            field: string;
+            /** Op */
+            op: string;
+            /** Value */
+            value: string | number | boolean;
+        };
         /**
          * StepName
          * @enum {string}
@@ -5945,6 +6252,14 @@ export interface components {
          * @enum {string}
          */
         sapextract__sap_connections__domain__testing__StepStatus: "ok" | "warning" | "failed" | "skipped";
+        /** FilterConditionResponse */
+        sapextract__sources__api__schemas__FilterConditionResponse: {
+            /** Field */
+            field: string;
+            op: components["schemas"]["FilterOperator"];
+            /** Value */
+            value: boolean | number | string;
+        };
     };
     responses: never;
     parameters: never;
@@ -9517,6 +9832,271 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    preview_backfill_api_v1_pipelines__pipeline_id__backfill_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackfillPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillPreviewResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_backfill_api_v1_pipelines__pipeline_id__backfill_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    start_backfill_api_v1_pipelines__pipeline_id__backfill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackfillStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_slices_api_v1_pipelines__pipeline_id__backfill_slices_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SliceStatus"] | null;
+                page?: number;
+                page_size?: number;
+                sort?: string | null;
+            };
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BackfillSliceResponse_"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    pause_backfill_api_v1_pipelines__pipeline_id__backfill_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    resume_backfill_api_v1_pipelines__pipeline_id__backfill_resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    retry_failed_slices_api_v1_pipelines__pipeline_id__backfill_retry_failed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    cancel_backfill_api_v1_pipelines__pipeline_id__backfill_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipeline_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackfillCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillResponse"];
+                };
             };
             /** @description Error */
             default: {
