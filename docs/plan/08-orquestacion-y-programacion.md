@@ -55,7 +55,7 @@ No existe tabla `job`: la cola son los runs en `queued`. Un reintento es un inte
   ```
 
   Los runs sin hueco se quedan en la cola; no se toman para devolverlos después.
-- **Bloqueo por pipeline** (nunca dos runs en curso del mismo pipeline: obligatorio para el delta), garantizado además por un índice único parcial.
+- **Bloqueo por pipeline** (nunca dos runs en curso del mismo pipeline: obligatorio para el delta), garantizado además por un índice único parcial. Única excepción prevista: los tramos de una carga inicial por tramos (modo `BACKFILL`, [ADR 0008](../adr/0008-carga-inicial-por-tramos.md) §6), hasta el paralelismo del backfill; mientras quedan tramos, la toma no acepta runs `DELTA` del pipeline.
 - **Límites por sistema SAP y por grupo**: la comprobación se serializa con un *advisory lock* por sistema dentro de la transacción de toma, para que dos workers no superen el límite a la vez. Como cada run hace una petición a SAP a la vez, limitar runs basta; el semáforo por petición del cliente OData queda solo para la API (explorador y vista previa).
 - Al tomar el run, el worker incrementa `lease_epoch` y crea el `run_attempt`.
 - **Pools de workers** (p. ej. `default`, `heavy`, `prd`) asignables por pipeline. Con una sola instancia para todos los entornos SAP, se reserva un pool para los pipelines de PRD: las pruebas sobre DEV y QAS no retrasan las cargas productivas.

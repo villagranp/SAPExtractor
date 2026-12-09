@@ -34,6 +34,10 @@ Cada hipótesis se ejecuta con `spike_odp.py --hypotheses Hn`. La columna "Cómo
 | H16 | La vista previa con `$top` sobre un extractor grande no lanza la extracción completa | Tiempo de `$top=1` y `$top=100`; ODQMON y SM50 | 🟡 **Parcial (DEV)**: `$top=1` 633 ms y `$top=100` 590 ms, sin extracción en ODQMON. DEV tiene 1 material, así que no prueba un extractor grande: repetir en QAS |
 | H17 | Los registros con `ODQ_CHANGEMODE = D` solo traen informadas las claves | Prueba núcleo: campos no clave informados en los registros D | _pendiente (QAS)_ |
 | H18 | Dos inits sobre el mismo entity set, con los mismos filtros y el mismo usuario técnico, dejan dos cadenas de delta independientes | Dos inits iguales; B recibe los mismos cambios que A y su repetición sigue disponible después de que A avance; ODQMON. **Prioritaria**: un segundo destino es un segundo pipeline sobre el mismo origen | _pendiente (QAS)_ |
+| H19 | `$count` con `$filter` sobre una CDS ODP devuelve el número exacto sin lanzar la extracción, y `$filter` admite `lt`, `gt`, `ne` y `not` | `$count` por tramo de ACDOCA con tiempos y ODQMON; un `$filter` con cada operador. Para la carga por tramos ([ADR 0008](0008-carga-inicial-por-tramos.md)) | _pendiente (QAS)_ |
+| H20 | Tamaño máximo de una lectura `FULL` sin el dump `ASSERTION_FAILED` de `CL_ODQ_QUEUED_TASK_MANAGER` (visto el 08.12.2026 con ACDOCA entera) | Tramos de ACDOCA de 1, 2, 5 y 10 M filas; ST22 y ODQMON | _pendiente (QAS)_ |
+| H21 | Varias lecturas `FULL` simultáneas sobre el mismo servicio y usuario conviven entre sí y con una suscripción de delta abierta | 2–4 tramos a la vez con la suscripción abierta; ODQMON; un delta posterior trae los cambios hechos durante los tramos | _pendiente (QAS)_ |
+| H22 | Filas por segundo de una lectura `FULL` según el tamaño de página | El mismo tramo con 5 000, 20 000 y 50 000 filas por página | _pendiente (QAS)_ |
 
 H8–H18 se añadieron el 19.11.2026 (plan 13, C-01) y el script las cubre desde el 20.11.2026. Orden: primero H6, H12 y H18. El método de H2 se sustituyó por el de H11: comparar recuentos daba falso si entraban cambios entre las dos lecturas aunque la repetición funcionara.
 
@@ -68,6 +72,8 @@ prioritarias (H6, H18 y el cierre de H12), los límites (H7–H10), el rendimien
 retención (H13, al día siguiente) y H14–H15 si el extractor tiene importes o fechas con hora. Hay que confirmar
 antes que los punteros de modificación de material están activos (BD61/BD50). En 0MATERIAL_ATTR puede que nunca
 aparezca un registro `D`: si es así, H17 se anota como «no observable con este extractor» y se prueba con otro.
+
+**Tablas completas (añadido el 01.12.2026).** AG considera principal extraer tablas completas. La vía es una CDS Z que proyecta la tabla 1:1 con `@Analytics.dataExtraction.enabled: true` y delta CDC (`changeDataCapture.automatic`), publicada por ODP en contexto ABAP_CDS (plan 05 §5.2). En QAS se repiten las pruebas sobre una de estas CDS (p. ej. `ZMM_CV_MARA`); es también la candidata para observar los registros `D` de H17. Quedan descartadas `RFC_READ_TABLE` (RFC, no OData) y el acceso directo a la base de datos.
 
 ## Cómo ejecutar el spike
 Ver [`tools/spike-sap/README.md`](../../tools/spike-sap/README.md). Pegar aquí el `report.md` generado por cada servicio probado (un extractor estándar con delta, un Z y una CDS) y actualizar el estado del ADR.

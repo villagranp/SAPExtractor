@@ -18,7 +18,7 @@ Ejecutar de forma **fiable, reanudable e idempotente** la lectura de un origen S
 | **Run** (ejecución) | Ejecución lógica de un **lote** de un pipeline. Tiene uno o varios intentos (`run_attempt`) |
 | **Lote** (`batch_id`) | Identificador determinista de lo que el run debe cargar. En delta se deriva del pipeline, de la generación del estado de delta y del **token de partida**; en `WATERMARK`, del pipeline y la ventana; en `FULL` y `DELTA_INIT`, del run. Es la clave de idempotencia en destino |
 | **Modo del pipeline** | `FULL`, `DELTA`, `WATERMARK` (módulo 08) |
-| **Modo del run** | `FULL`, `DELTA_INIT`, `DELTA`, `WATERMARK`. Repetir un delta no es un modo: es un intento nuevo con el mismo token de partida. `DELTA_INIT_NO_DATA` solo se añade si el spike confirma que existe vía OData (H9) |
+| **Modo del run** | `FULL`, `DELTA_INIT`, `DELTA`, `WATERMARK`. Repetir un delta no es un modo: es un intento nuevo con el mismo token de partida. `DELTA_INIT_NO_DATA` solo se añade si el spike confirma que existe vía OData (H9). `BACKFILL` es un tramo de una carga inicial por tramos ([ADR 0008](../adr/0008-carga-inicial-por-tramos.md)) |
 | **Delta token** | Identificador que devuelve SAP (`__delta` / `!deltatoken`) para pedir los cambios desde la última petición |
 | **Spool** | Lotes extraídos guardados temporalmente en disco (Parquet) entre la extracción y la carga |
 
@@ -282,7 +282,9 @@ Limitación documentada: no detecta borrados (se recomienda una reconciliación 
 
 ### Cargas iniciales grandes
 
-Una init de cientos de millones de filas puede durar muchas horas y un corte la reinicia. La estrategia se decide con H8–H10 en un ADR: init particionada (cargas `FULL` por rangos de filtro en paralelo más init sin datos) o, si H9 falla, init reanudable desde el spool y ventana acordada con Basis.
+Una init de cientos de millones de filas puede durar muchas horas y un corte la reinicia. Se confirmó el 08.12.2026 en QAS con ACDOCA (150 M filas): tras unas 400 000 filas en 6 minutos, SAP abortó con un dump en `CL_ODQ_QUEUED_TASK_MANAGER`, y al ritmo medido la init entera habría tardado unas 38 h.
+
+La estrategia es la **carga inicial por tramos** del [ADR 0008](../adr/0008-carga-inicial-por-tramos.md): init sin datos (H9), tramos `FULL` en paralelo con filtros generados por la plataforma (modo de run `BACKFILL`, lote `b`) y deltas bloqueados hasta cargar todos los tramos. Si H9 falla, el ADR describe la variante con init acotada al periodo abierto.
 
 ## 7. Interfaces (puertos) y plugins
 
@@ -396,7 +398,8 @@ Un pipeline `DELTA` encola runs `DELTA`; el motor los convierte en `DELTA_INIT` 
 - [ ] Validar contra el SAP real tras el spike: ajustar las opciones provisionales y el mock a lo observado.
 - [ ] Pruebas de caída contra Snowflake real (con la cuenta de pruebas).
 - [ ] Prueba de volumen (≥ 10 M filas sintéticas) con memoria acotada.
-- [ ] ADR de cargas iniciales grandes, tras el spike.
+- [x] ADR de cargas iniciales grandes: [ADR 0008](../adr/0008-carga-inicial-por-tramos.md), propuesto el 08.12.2026.
+- [ ] Carga inicial por tramos (iteración 5b), tras validar H9 y H19–H22 en QAS.
 
 ## Criterios de aceptación
 
