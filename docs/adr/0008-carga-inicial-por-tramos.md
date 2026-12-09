@@ -191,6 +191,21 @@ Coste: los cambios en periodos cerrados (compensaciones de partidas antiguas, po
 - El destino recibe varias cargas a la vez sobre la misma tabla: `append` o `load` serializado por tabla.
 - Aparece un modo de run (`BACKFILL`), un tipo de lote (`b`) y dos tablas; el ADR 0006 se actualiza con notas de implementación cuando se construya.
 
+## Notas de implementación (iteración 5b, 08.12.2026)
+
+Construido contra el mock SAP; falta validar H9 y H19–H22 en QAS.
+
+- **Dominio** (`orchestration/domain/backfill.py`): especificación con 1 o 2 dimensiones (rango con paso y relleno de ceros, o lista de valores), generación de tramos con los de cierre (`lt`/`gt` de cada rango) y límite de 2000 tramos. Un tramo de rango con paso 1 usa `eq`; con paso mayor, `ge`/`le`. Las listas exigen confirmar que están completas (`values_complete`).
+- **Modelo**: tablas `backfill` y `backfill_slice`, columna `run.backfill_slice_id`, modos `DELTA_INIT_NO_DATA` y `BACKFILL`, disparador `backfill`, lotes `n` y `b` (migración `0014_backfill`). El índice `uq_run_pipeline_live` excluye `BACKFILL`; `uq_backfill_pipeline_open` permite una sola carga abierta por pipeline.
+- **Conector**: `read_delta_init_no_data` pide `$top=0` con `odata.track-changes` y descarta cualquier fila que devuelva SAP, siguiendo las páginas hasta el token.
+- **Motor**: la suscripción sin datos pasa por el ciclo normal (spool vacío, tabla de control con el token) y fija `backfill.generation` al tomarse. Cada tramo lee con los filtros del pipeline más los del tramo, carga en `append` si la estrategia es de inserción directa y, en `upsert`, serializa la carga por tabla con un `pg_advisory_lock` de sesión.
+- **Retención de deltas**: un predicado SQL común (`BACKFILL_BLOCKS` en `queue.py`) lo aplican la toma de la cola, `enqueue_run`, el «Ejecutar ahora» (`SX-BACKFILL-ACTIVE`) y el scheduler (omisión con motivo `backfill`). Retiene mientras la carga está planificada o abriendo, y mientras no esté completada con el delta `INITIALIZED` en su generación.
+- **Driver** (`backfill_driver.py`, en cada ciclo del scheduler): pasa de `opening` a `loading` al terminar la suscripción, sincroniza los tramos con sus runs, encola hasta el paralelismo respetando las ventanas de exclusión del pipeline y cierra la carga como `completed` o `failed`.
+- **Reinicializar el delta** cancela la carga abierta del pipeline.
+- **API**: `preview`, alta, consulta, tramos paginados, `pause`, `resume`, `retry-failed` y `cancel` bajo `/pipelines/{id}/backfill`, con auditoría `backfill.*`.
+- **Pantalla**: pestaña «Carga inicial» en la ficha de los pipelines delta: formulario con vista previa de tramos, progreso (tramos, filas, ritmo, fin estimado), acciones y tabla de tramos.
+- **Pendiente**: comprobar que el destino está vacío antes de proponer `append`; estimación de filas por tramo con `$count` (H19); alertas «Tramo fallido» y «Carga inicial detenida»; H19–H22 en el script del spike.
+
 ## Plan de implementación
 
 1. **Spike en QAS:** H9 y H19–H22 sobre ACDOCA, con la suscripción del 08.12.2026 limpia en `ODQMON`. `spike_odp.py` ya cubre H9 (`$top=0` con `odata.track-changes`); hay que añadirle H19–H22 (`$count` por tramo, tramos de tamaño creciente, lecturas simultáneas y tamaños de página) antes de la sesión.

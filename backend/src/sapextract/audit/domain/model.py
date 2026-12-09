@@ -109,6 +109,11 @@ ACTIONS: dict[str, Category] = {
     "run.retried": Category.EXECUTION,
     # execution: estado de delta (plan 06 §3.6)
     "pipeline.delta_reset": Category.EXECUTION,
+    "backfill.started": Category.EXECUTION,
+    "backfill.paused": Category.EXECUTION,
+    "backfill.resumed": Category.EXECUTION,
+    "backfill.slices_retried": Category.EXECUTION,
+    "backfill.cancelled": Category.EXECUTION,
     "pipeline.delta_broken": Category.EXECUTION,
     "pipeline.sap_subscription_closed": Category.EXECUTION,
     "pipeline.sap_subscription_left_open": Category.EXECUTION,

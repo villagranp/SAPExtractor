@@ -15,6 +15,7 @@ from sqlalchemy import delete, exists, select, update
 from sqlalchemy.orm import Session
 
 from sapextract.core.db import Database
+from sapextract.orchestration.application.backfill_driver import BackfillDriver
 from sapextract.orchestration.application.lifecycle import enqueue_run, live_run, reap_stale
 from sapextract.orchestration.application.schedule_service import spec_of
 from sapextract.orchestration.application.toolkit import OrchestrationToolkit
@@ -33,6 +34,7 @@ from sapextract.orchestration.domain.schedule import (
     next_fire,
 )
 from sapextract.orchestration.infrastructure.models import Pipeline, Run, Schedule, Worker
+from sapextract.orchestration.infrastructure.queue import backfill_blocks
 
 log = structlog.get_logger(__name__)
 
@@ -48,6 +50,7 @@ class TickResult:
     reaped: int = 0
     workers_offline: int = 0
     chained: int = 0  # runs lanzados porque terminó bien el pipeline anterior
+    slices: int = 0  # tramos encolados de cargas por tramos (ADR 0008)
 
 
 class SchedulerService:
@@ -58,12 +61,15 @@ class SchedulerService:
     def tick(self) -> TickResult:
         fired, skipped = self.fire_due()
         chained, held = self.fire_dependencies()
+        reaped = self.reap()
+        slices = BackfillDriver(self.db, self.tk).tick()
         return TickResult(
             fired=fired,
             skipped=skipped + held,
-            reaped=self.reap(),
+            reaped=reaped,
             workers_offline=self.sweep_workers(),
             chained=chained,
+            slices=slices,
         )
 
     # -------------------------------------------------------------- programación
@@ -114,6 +120,8 @@ class SchedulerService:
             return SkipReason.BLACKOUT
         if now - due > self.tk.misfire_grace and spec.misfire_policy is MisfirePolicy.SKIP:
             return SkipReason.MISFIRE
+        if backfill_blocks(session, pipeline.id):
+            return SkipReason.BACKFILL
         run = enqueue_run(
             session,
             pipeline,

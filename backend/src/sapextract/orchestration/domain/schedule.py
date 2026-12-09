@@ -38,6 +38,7 @@ class SkipReason(StrEnum):
     BLACKOUT = "blackout"
     MISFIRE = "misfire"
     ALREADY_LIVE = "already_live"
+    BACKFILL = "backfill"  # carga por tramos en curso (ADR 0008)
 
 
 class BlackoutKind(StrEnum):

@@ -358,6 +358,10 @@ Criterios de aceptación comprobados:
 - **Clon de DEV a PRD**: `test_clone_from_dev_to_prd_is_tested_and_activated_there` usa un segundo Gateway simulado con TLS como sistema PRD (PRD exige HTTPS verificado). El clon queda en borrador, no hereda la prueba, no se activa sin pasar la comprobación y se activa tras probarlo en PRD.
 - **E2E** (`frontend/tests/e2e/`) contra `docker compose` con el mock SAP: asistente → «Probar pipeline» → activar → «Ejecutar ahora» → worker → inicialización confirmada → pestaña Delta. 9 pruebas correctas, axe incluido.
 
+### Carga inicial por tramos (08.12.2026)
+
+El scheduler ejecuta en cada ciclo el driver de las cargas por tramos (`BackfillDriver`, [ADR 0008](../adr/0008-carga-inicial-por-tramos.md)): encola tramos hasta el paralelismo de la carga, sin pasar de los límites del sistema SAP y del grupo, y sin encolar dentro de una ventana de exclusión del pipeline. Mientras una carga retiene el pipeline, las programaciones se omiten con el motivo `backfill`, «Ejecutar ahora» responde `SX-BACKFILL-ACTIVE` y la toma de la cola no acepta runs `DELTA` ni recargas. Los tramos usan el disparador `backfill` y quedan fuera de «un run vivo por pipeline».
+
 ### Pendiente
 
 - Dependencias: depender de varios pipelines, ejecución condicional y vista de grafo (plan 12).

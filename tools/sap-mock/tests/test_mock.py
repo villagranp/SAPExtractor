@@ -103,6 +103,15 @@ def test_delta_init_delta_and_repeat(client: TestClient) -> None:
     assert repeated == delta_rows and token_3b == token_3
 
 
+def test_init_without_data_opens_subscription_at_current_point(client: TestClient) -> None:
+    """H9 (vía candidata, ADR 0008): ``$top=0`` con track-changes abre la suscripción sin filas."""
+    rows, delta_link = _read_all(client, f"{GL}/EntityOf0FI_GL_14?$top=0", TRACK)
+    assert rows == [] and delta_link
+    client.post("/_mock/services/ZFI_WS_GL_ITEMS_SRV/changes", json={"updates": 4})
+    delta_rows, _ = _read_all(client, _path(delta_link))
+    assert len(delta_rows) == 4
+
+
 def test_invalidated_token_is_rejected(client: TestClient) -> None:
     _, delta_link = _read_all(client, f"{GL}/EntityOf0FI_GL_14", TRACK)
     assert delta_link

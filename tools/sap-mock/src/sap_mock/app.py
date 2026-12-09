@@ -425,7 +425,7 @@ def create_app(
                 raise SapError(
                     400, "/IWBEP/CM_MGW_RT/030", "El servicio no soporta change tracking"
                 )
-            return _read_init(svc, base, page_size, skiptoken, q.get("$filter"))
+            return _read_init(svc, base, page_size, skiptoken, q.get("$filter"), q.get("$top"))
         return _read_full(svc, base, page_size, request)
 
     # -------------------------------------------------------------- lecturas
@@ -452,9 +452,21 @@ def create_app(
         return JSONResponse({"d": body})
 
     def _read_init(
-        svc: ServiceState, base: str, page_size: int, skiptoken: str | None, expr: str | None
+        svc: ServiceState,
+        base: str,
+        page_size: int,
+        skiptoken: str | None,
+        expr: str | None,
+        top: str | None = None,
     ) -> JSONResponse:
         d = svc.definition
+        if top == "0" and not skiptoken:
+            # Init sin datos (H9, vía candidata): abre la suscripción en el punto actual.
+            token = _issue_token(svc, base, svc.seq, initial=True)
+            return JSONResponse(
+                {"d": {"results": [], "__delta": token}},
+                headers={"Preference-Applied": "odata.track-changes"},
+            )
         if skiptoken:
             snap_id, offset = (int(x) for x in skiptoken[1:].split("-"))
             if snap_id not in state.snapshots:
@@ -499,6 +511,9 @@ def create_app(
 
     def _issue_token(svc: ServiceState, base: str, seq: int, *, initial: bool) -> str:
         token = f"{DELTA_PREFIX}{seq:012d}"
+        if initial and seq <= svc.invalidated_before:
+            # Una init nueva tras borrar la suscripción en ODQMON vuelve a abrirla en este punto.
+            svc.invalidated_before = seq - 1
         if not any(t["DeltaToken"] == token for t in svc.issued_tokens):
             svc.issued_tokens.append(
                 {

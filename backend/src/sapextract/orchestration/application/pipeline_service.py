@@ -392,6 +392,17 @@ class PipelineService:
         )
         return [f.to_dict() for f in checked]
 
+    def check_slice_filters(self, pipeline: Pipeline, conditions: list[FilterCondition]) -> None:
+        """Condiciones de un tramo (ADR 0008): campos filtrables y valores del tipo correcto."""
+        source = self._parts(pipeline.source_id, pipeline.destination_id)[0]
+        detected = self._detected(source)
+        check_filters(
+            conditions,
+            detected.schema,
+            filterable=detected.filterable,
+            odata_version=source.odata_version,
+        )
+
     def _check_group(self, code: str | None) -> str | None:
         value = (code or "").strip().upper() or None
         if value is not None and self.session.get(ConcurrencyGroup, value) is None:

@@ -139,6 +139,10 @@ class Run(IdMixin, Base):
         ForeignKey("run.id", ondelete="SET NULL")
     )
     reason: Mapped[str | None] = mapped_column(Text)
+    # Tramo de una carga inicial por tramos (modo ``BACKFILL``, ADR 0008).
+    backfill_slice_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("backfill_slice.id", ondelete="SET NULL")
+    )
     priority: Mapped[int] = mapped_column(Integer, nullable=False)
     available_at: Mapped[datetime] = _ts(nullable=False)
     attempts_budget: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -187,3 +191,50 @@ class RunAttempt(Base):
     spool_worker_id: Mapped[uuid.UUID | None] = mapped_column()
     # El intento llegó a pedir datos a SAP: una init cortada puede dejar la suscripción (H10).
     sap_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class Backfill(IdMixin, Base):
+    """Carga inicial por tramos de un pipeline (ADR 0008 §5)."""
+
+    __tablename__ = "backfill"
+
+    pipeline_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("pipeline.id", ondelete="CASCADE"), nullable=False
+    )
+    # Generación de delta: la fija la suscripción sin datos al tomarse (antes, nula).
+    generation: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    partition_spec: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    parallel: Mapped[int] = mapped_column(Integer, nullable=False)
+    load_strategy: Mapped[str] = mapped_column(String(10), nullable=False)
+    anchor_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("run.id", ondelete="SET NULL")
+    )
+    slices_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    slices_done: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    slices_failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rows_loaded: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = _ts(nullable=False)
+    started_at: Mapped[datetime | None] = _ts()
+    finished_at: Mapped[datetime | None] = _ts()
+    updated_at: Mapped[datetime] = _ts(nullable=False)
+
+
+class BackfillSlice(IdMixin, Base):
+    """Un tramo: condiciones que se añaden a los filtros del pipeline."""
+
+    __tablename__ = "backfill_slice"
+
+    backfill_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("backfill.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    filters: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("run.id", ondelete="SET NULL"))
+    rows_loaded: Mapped[int | None] = mapped_column(BigInteger)
+    error_code: Mapped[str | None] = mapped_column(String(60))
+    finished_at: Mapped[datetime | None] = _ts()

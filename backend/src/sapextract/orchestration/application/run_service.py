@@ -42,7 +42,7 @@ from sapextract.orchestration.infrastructure.models import (
     RunAttempt,
     Worker,
 )
-from sapextract.orchestration.infrastructure.queue import notify_queued
+from sapextract.orchestration.infrastructure.queue import backfill_blocks, notify_queued
 from sapextract.sources.domain.model import DeltaSemantics
 from sapextract.sources.infrastructure.models import Source
 
@@ -159,6 +159,12 @@ class RunService:
             delta_semantics=semantics,
             can_manage=actor.has("pipeline:manage"),
         )
+        if backfill_blocks(self.session, pipeline.id):
+            msg = (
+                "El pipeline tiene una carga por tramos sin terminar: los deltas y las recargas "
+                "esperan a que se carguen todos los tramos."
+            )
+            raise ConflictError(msg, code="SX-BACKFILL-ACTIVE")
         if self.tk.hooks is not None:  # el motor decide si el estado de delta lo permite
             self.tk.hooks.check_run(self.session, pipeline, run_mode)
         api = actor.auth_method is AuthMethod.API_TOKEN

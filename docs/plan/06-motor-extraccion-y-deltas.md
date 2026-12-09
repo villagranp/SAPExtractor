@@ -399,7 +399,7 @@ Un pipeline `DELTA` encola runs `DELTA`; el motor los convierte en `DELTA_INIT` 
 - [ ] Pruebas de caída contra Snowflake real (con la cuenta de pruebas).
 - [ ] Prueba de volumen (≥ 10 M filas sintéticas) con memoria acotada.
 - [x] ADR de cargas iniciales grandes: [ADR 0008](../adr/0008-carga-inicial-por-tramos.md), propuesto el 08.12.2026.
-- [ ] Carga inicial por tramos (iteración 5b), tras validar H9 y H19–H22 en QAS.
+- [x] Carga inicial por tramos (iteración 5b, 08.12.2026) contra el mock: suscripción sin datos, tramos `BACKFILL` con lote `b`, carga serializada por tabla en `upsert`. Detalle en las notas del [ADR 0008](../adr/0008-carga-inicial-por-tramos.md#notas-de-implementación-iteración-5b-08122026). Falta validar H9 y H19–H22 en QAS.
 
 ## Criterios de aceptación
 
