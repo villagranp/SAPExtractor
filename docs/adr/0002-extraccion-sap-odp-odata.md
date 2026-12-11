@@ -16,9 +16,9 @@ Cada hipótesis se ejecuta con `spike_odp.py --hypotheses Hn`. La columna "Cómo
 
 | # | Hipótesis | Cómo se valida | Resultado |
 |---|---|---|---|
-| H1 | La init con `odata.track-changes` devuelve `__delta` en la última página | Prueba núcleo: init completa | _pendiente (QAS)_ |
+| H1 | La init con `odata.track-changes` devuelve `__delta` en la última página | Prueba núcleo: init completa | ✅ **Confirmada en QAS con la plataforma** (semana del 07.12.2026): la init de 0MATERIAL_ATTR (unas 58 000 filas) guardó el token y las ejecuciones programadas de los tres días siguientes leyeron el delta con él. Falta la prueba núcleo del script para el detalle |
 | H2 | Re-solicitar con el token anterior repite el mismo delta (*repeat*) | Prueba núcleo: la repetición contiene todos los registros del primer delta (por huella, no por recuento) | _pendiente (QAS)_ |
-| H3 | Los registros delta traen `ODQ_CHANGEMODE` / `ODQ_ENTITYCNTR` | Prueba núcleo: todos los registros del delta los traen | _pendiente (QAS)_ |
+| H3 | Los registros delta traen `ODQ_CHANGEMODE` / `ODQ_ENTITYCNTR` | Prueba núcleo: todos los registros del delta los traen | ✅ **Confirmada en QAS con la plataforma** (semana del 07.12.2026): los registros del delta de 0MATERIAL_ATTR llegaron a Snowflake con los dos campos informados. Sin registros `D` (H17 sigue pendiente) |
 | H4 | La lectura full con `$top` no crea suscripción en ODQMON | `SubscribedTo…` y `DeltaLinksOf…` antes y después de la vista previa; ODQMON | ✅ **Confirmada en DEV** (23.11.2026): tras la vista previa `DeltaLinksOf…` sigue en 0 y ODQMON y ROOSGEN siguen vacías. Extractor con 1 registro: repetir en QAS con volumen |
 | H5 | Rendimiento aceptable (filas/seg) con `odata.maxpagesize` | Filas/s de la init; repetir con distintos `--page-size` | _pendiente (QAS)_ |
 | H6 | Comportamiento de dos suscripciones sobre el mismo servicio/usuario | Inits con `--filter` y `--filter-b`; la repetición de B sigue disponible después de que A avance; ODQMON | _pendiente (QAS)_ |
@@ -74,6 +74,18 @@ antes que los punteros de modificación de material están activos (BD61/BD50). 
 aparezca un registro `D`: si es así, H17 se anota como «no observable con este extractor» y se prueba con otro.
 
 **Tablas completas (añadido el 01.12.2026).** AG considera principal extraer tablas completas. La vía es una CDS Z que proyecta la tabla 1:1 con `@Analytics.dataExtraction.enabled: true` y delta CDC (`changeDataCapture.automatic`), publicada por ODP en contexto ABAP_CDS (plan 05 §5.2). En QAS se repiten las pruebas sobre una de estas CDS (p. ej. `ZMM_CV_MARA`); es también la candidata para observar los registros `D` de H17. Quedan descartadas `RFC_READ_TABLE` (RFC, no OData) y el acceso directo a la base de datos.
+
+## Sesión 2 · QAS de AG con la plataforma (semana del 07.12.2026)
+
+**Entorno.** Plataforma instalada en TANQUE, contra SAP QAS. Origen `ZMM_WS_MAT_ODP_SRV` (0MATERIAL_ATTR).
+
+**Ejecución.** Un pipeline **delta**: la init cargó unos **58 000 materiales**, abrió la suscripción y guardó el
+token; durante tres días, las **ejecuciones programadas** leyeron el delta con ese token y trajeron **menos de 10
+cambios** (es dato maestro, con poca actividad). Destino **Snowflake**; los datos cargados se revisaron allí y
+son correctos, y los registros del delta traen `ODQ_CHANGEMODE` y `ODQ_ENTITYCNTR` informados (H3). Es la primera vez que el camino delta del motor (init, token,
+lectura del delta, confirmación) funciona contra un SAP real, y cubre H1 y H3.
+
+**Pendiente.** Las demás hipótesis siguen pendientes de la sesión con el script en QAS.
 
 ## Cómo ejecutar el spike
 Ver [`tools/spike-sap/README.md`](../../tools/spike-sap/README.md). Pegar aquí el `report.md` generado por cada servicio probado (un extractor estándar con delta, un Z y una CDS) y actualizar el estado del ADR.

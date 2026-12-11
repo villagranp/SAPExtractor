@@ -1,9 +1,14 @@
 /* Panel y alertas (plan 09, plan 10). Colores y medidas solo con tokens. */
 
+/* Columnas con sitio para la cifra compacta más ancha («125,3 mil»), que nunca se parte. */
 .sx-dashboard__kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: var(--sx-space-4);
+}
+.sx-dashboard__kpis .sx-metric__value {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .sx-dashboard__grid {

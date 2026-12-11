@@ -6,6 +6,8 @@ Comprobado el 22.11.2026: el script corre de punta a punta contra el mock actual
 
 **Estado (24.11.2026).** La primera sesión se hizo en **DEV** el 23.11.2026 con `ZMM_WS_MAT_ODP_SRV` (0MATERIAL_ATTR): conexión, `$metadata`, H4 confirmada, H12 y H16 en parte, y una carga FULL de punta a punta hasta Snowflake con la plataforma. DEV tiene un solo material, así que **el resto se hace en QAS**, donde hay volumen y se pueden crear y modificar registros. Resultados y observaciones (TLS de HEC, red desde Docker) en el [ADR 0002](../adr/0002-extraccion-sap-odp-odata.md#sesión-1--dev-de-ag-23112026).
 
+**Avance en QAS (semana del 07.12.2026).** Con la plataforma en TANQUE se hizo un pipeline delta sobre `ZMM_WS_MAT_ODP_SRV`: la init cargó unos 58 000 materiales y creó la suscripción, y las ejecuciones programadas de los tres días siguientes trajeron menos de 10 cambios, todo cargado correctamente en Snowflake. H1 y H3 quedan confirmadas; el resto sigue pendiente de la sesión con el script ([ADR 0002, sesión 2](../adr/0002-extraccion-sap-odp-odata.md#sesión-2--qas-de-ag-con-la-plataforma-semana-del-07122026)).
+
 **Antes de la sesión en QAS:**
 
 - Transportar a QAS el proyecto SEGW de `ZMM_WS_MAT_ODP_SRV` y activar el servicio en `/IWFND/MAINT_SERVICE`.

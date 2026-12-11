@@ -353,6 +353,14 @@ function remaining(b: Backfill): string | null {
   return new Date(Date.now() + (elapsed / b.slices_done) * left).toISOString();
 }
 
+/** Tiempo hasta `iso` en la unidad más legible: una fecha completa no cabe en una métrica. */
+function timeLeft(iso: string): { value: number; unit: 'days' | 'hours' | 'minutes' } {
+  const minutes = Math.max(1, Math.round((new Date(iso).getTime() - Date.now()) / 60_000));
+  if (minutes >= 48 * 60) return { value: Math.round(minutes / (24 * 60)), unit: 'days' };
+  if (minutes >= 120) return { value: Math.round(minutes / 60), unit: 'hours' };
+  return { value: minutes, unit: 'minutes' };
+}
+
 function SlicesTable({ backfill }: { backfill: Backfill }) {
   const { t } = useTranslation();
   const numbers = useNumbers();
@@ -453,6 +461,7 @@ function Progress({
     );
   };
   const eta = remaining(backfill);
+  const left = eta ? timeLeft(eta) : null;
   const open = !['completed', 'cancelled'].includes(backfill.status);
   return (
     <div className="sx-stack">
@@ -497,7 +506,16 @@ function Progress({
             )}
             unit={backfill.rows_per_second === null ? undefined : t('pipelines.backfill.perSecond')}
           />
-          <Metric label={t('pipelines.backfill.metrics.eta')} value={formatDateTime(eta)} />
+          {left ? (
+            <Metric
+              label={t('pipelines.backfill.metrics.eta')}
+              value={numbers.rows(left.value)}
+              unit={t(`pipelines.backfill.metrics.etaUnits.${left.unit}`, { count: left.value })}
+              hint={t('pipelines.backfill.metrics.etaHint', { date: formatDateTime(eta) })}
+            />
+          ) : (
+            <Metric label={t('pipelines.backfill.metrics.eta')} value="—" />
+          )}
         </div>
         <DetailList
           items={[

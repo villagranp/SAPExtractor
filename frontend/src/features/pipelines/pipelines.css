@@ -267,22 +267,45 @@
 .sx-pipelines__mapping .sx-input {
   min-width: 140px;
 }
+/* Filas compartidas (etiqueta, control, error): un error bajo «Valor» no desalinea la fila. */
 .sx-pipelines__filter-row {
   display: grid;
-  gap: var(--sx-space-3);
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) auto;
-  align-items: end;
+  grid-template-rows: auto auto auto;
+  column-gap: var(--sx-space-3);
+  row-gap: 6px; /* el mismo hueco que .sx-field */
   margin: 0;
   padding: 0;
   border: 0;
 }
-.sx-pipelines__filter-row .sx-field {
+.sx-pipelines__filter-row > .sx-field {
+  grid-row: span 3;
+  grid-template-rows: subgrid;
   margin-bottom: 0;
+}
+.sx-pipelines__filter-row > .sx-btn {
+  grid-column: 4;
+  grid-row: 2;
+  align-self: center;
 }
 @media (max-width: 720px) {
   .sx-pipelines__pair,
   .sx-pipelines__filter-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .sx-pipelines__filter-row {
+    grid-template-rows: none;
+    row-gap: var(--sx-space-3);
+    padding-bottom: var(--sx-space-4);
+    border-bottom: 1px solid var(--sx-color-border);
+  }
+  .sx-pipelines__filter-row > .sx-field {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+  .sx-pipelines__filter-row > .sx-btn {
+    grid-column: auto;
+    grid-row: auto;
   }
 }
 

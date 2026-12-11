@@ -1,16 +1,41 @@
 /* Orígenes: fila del constructor de filtros y tabla ancha de la vista previa. Solo usa tokens. */
+/* Cada campo ocupa tres filas compartidas (etiqueta, control, ayuda o error): los controles
+   quedan en la misma línea aunque solo «Valor» tenga ayuda, y «Quitar» se alinea con ellos. */
 .sx-sources__filter-row {
   display: grid;
-  gap: var(--sx-space-3);
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) auto;
-  align-items: end;
+  grid-template-rows: auto auto auto;
+  column-gap: var(--sx-space-3);
+  row-gap: 6px; /* el mismo hueco que .sx-field entre etiqueta, control y ayuda */
   margin: 0;
   padding: 0;
   border: 0;
 }
+.sx-sources__filter-row > .sx-field {
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  margin: 0;
+}
+.sx-sources__filter-row > .sx-btn {
+  grid-column: 4;
+  grid-row: 2;
+  align-self: center;
+}
 @media (max-width: 720px) {
   .sx-sources__filter-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: var(--sx-space-3);
+    padding-bottom: var(--sx-space-4);
+    border-bottom: 1px solid var(--sx-color-border);
+  }
+  .sx-sources__filter-row > .sx-field {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+  .sx-sources__filter-row > .sx-btn {
+    grid-column: auto;
+    grid-row: auto;
   }
 }
 .sx-sources__expression {
@@ -24,6 +49,10 @@
 .sx-sources__preview td,
 .sx-sources__preview th {
   white-space: nowrap;
+}
+/* Anotaciones CDS largas (@Analytics.dataExtraction…) se parten en el móvil. */
+.sx-sources__guide {
+  overflow-wrap: anywhere;
 }
 .sx-sources__guide ol,
 .sx-sources__guide ul {
