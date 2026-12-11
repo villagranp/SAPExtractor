@@ -1165,8 +1165,17 @@
         "slices": "Slices loaded",
         "rows": "Rows loaded",
         "speed": "Pace",
-        "eta": "Estimated finish",
-        "live": "Slices running"
+        "eta": "Time left",
+        "live": "Slices running",
+        "etaHint": "Estimated finish: {{date}}",
+        "etaUnits": {
+          "days_one": "day",
+          "days_other": "days",
+          "hours_one": "hour",
+          "hours_other": "hours",
+          "minutes_one": "minute",
+          "minutes_other": "minutes"
+        }
       },
       "perSecond": "rows/s",
       "startedBy": "Started by",

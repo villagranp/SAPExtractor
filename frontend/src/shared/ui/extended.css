@@ -530,21 +530,24 @@ textarea.sx-input {
 }
 .sx-checklist__item {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto; /* un host largo no ensancha la tarjeta */
   align-items: start;
   gap: var(--sx-space-3);
   padding: var(--sx-space-3);
+  overflow-wrap: anywhere;
   background: var(--sx-color-surface-alt);
   border-radius: var(--sx-radius-md);
   box-shadow: var(--sx-shadow-well);
 }
 .sx-checklist__item small {
   color: var(--sx-color-text-muted);
+  white-space: nowrap; /* «20 ms» no se parte */
 }
 
 /* ---------- Métricas (tarjetas del inicio y paneles) */
 .sx-metric {
   display: grid;
+  align-content: start; /* en rejillas, una métrica con enlace no estira a sus vecinas */
   gap: var(--sx-space-2);
   min-width: 0;
 }

@@ -100,12 +100,11 @@
     "seeAudit": "Ver auditoría",
     "roadmap": "Hoja de ruta",
     "roadmapUnit": "de {{total}} etapas",
-    "roadmapNext": "En curso: spike SAP de la Fase 0, validación de Snowflake (It4a) y orquestación (It6), que espera al motor de extracción y deltas (It5) para ejecutar.",
+    "roadmapNext": "En curso: validación de Snowflake (It4a) y orquestación (It6), que espera al motor de extracción y deltas (It5) para ejecutar.",
     "iterations": {
       "it0": "It0 · Fundaciones",
       "it1": "It1 · Identidad y auditoría",
       "it2": "It2 · Conexiones SAP",
-      "fase0": "Fase 0 · Preparación",
       "it3": "It3 · Orígenes",
       "it4a": "It4a · Destinos",
       "it5": "It5 · Motor y deltas",
@@ -1970,8 +1969,17 @@
         "slices": "Tramos cargados",
         "rows": "Filas cargadas",
         "speed": "Ritmo",
-        "eta": "Fin estimado",
-        "live": "Tramos en curso"
+        "eta": "Tiempo restante",
+        "live": "Tramos en curso",
+        "etaHint": "Fin estimado: {{date}}",
+        "etaUnits": {
+          "days_one": "día",
+          "days_other": "días",
+          "hours_one": "hora",
+          "hours_other": "horas",
+          "minutes_one": "minuto",
+          "minutes_other": "minutos"
+        }
       },
       "perSecond": "filas/s",
       "startedBy": "Iniciada por",

@@ -12,9 +12,14 @@
 
 .sx-backfill__metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: var(--sx-space-4);
   margin-block: var(--sx-space-4);
+}
+/* «1.240.000» no se parte a mitad de cifra: la columna tiene sitio para él. */
+.sx-backfill__metrics .sx-metric__value {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .sx-backfill__preview {

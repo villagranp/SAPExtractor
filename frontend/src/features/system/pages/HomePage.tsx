@@ -43,14 +43,14 @@ function checkState(report: HealthReport | undefined, name: string, loading: boo
 
 /**
  * Estado de cada iteración del ROADMAP (docs/plan/ROADMAP.md); actualizarlo al cerrar una.
- * Fase 0 sigue en curso por el spike SAP; It4a está construida pero falta validar Snowflake;
+ * La Fase 0 (spike SAP) no se muestra en la plataforma: su avance vive solo en docs/ (ADR 0002).
+ * It4a está construida pero falta validar Snowflake;
  * It6 está construida (orquestación y pantallas) y espera al motor de la It5 para ejecutar.
  */
 const ROADMAP: { key: string; state: MeterState }[] = [
   { key: 'it0', state: 'on' },
   { key: 'it1', state: 'on' },
   { key: 'it2', state: 'on' },
-  { key: 'fase0', state: 'partial' },
   { key: 'it3', state: 'on' },
   { key: 'it4a', state: 'partial' },
   { key: 'it5', state: 'partial' },
